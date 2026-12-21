@@ -51,6 +51,15 @@ main {
     image-rendering: pixelated;
 }
 
+#scene #lilies {
+    top: auto;
+    bottom: 0;
+}
+
+main:has(#startArea[hidden]) #scene canvas:not(#banner, #lilies) {
+    transform: translateY(var(--sky-offset));
+}
+
 #shore {
     flex: 1 0 164px;
 }
@@ -80,13 +89,28 @@ main {
     visibility: hidden;
 }
 
+#intro,
+#message,
+#best {
+    text-wrap: balance;
+    text-shadow: 0 2px var(--ink), 0 0 3px var(--ink), 0 0 8px var(--ink);
+}
+
+#intro {
+    position: absolute;
+    inset-inline: 0;
+    width: max-content;
+    margin: 0 auto;
+    text-align: center;
+    font-size: clamp(16px, 4vw, 19px);
+    line-height: 1.2;
+}
+
 #message {
     display: grid;
     place-content: center;
     min-height: 2.6em;
     margin: 4px 0 8px;
-    text-wrap: balance;
-    text-shadow: 0 2px var(--ink), 0 0 3px var(--ink), 0 0 8px var(--ink);
 }
 
 /* Stone blocks with a hard bottom edge. */
@@ -183,6 +207,8 @@ button:focus-visible {
 }
 
 #startArea {
+    position: relative;
+    top: 28px;
     align-self: start;
     margin-top: clamp(28px, 5vh, 52px);
 }
@@ -202,7 +228,8 @@ button:focus-visible {
 
 #best {
     margin: 12px 0 0;
-    text-shadow: 0 2px var(--ink);
+    font-size: clamp(22px, 4vw, 26px);
+    font-weight: 700;
 }
 
 @media (hover: hover) {
@@ -219,15 +246,8 @@ button:focus-visible {
     }
 }
 
-#panel:has(#questionArea[hidden]) #message,
-#startArea {
-    position: relative;
-    top: 28px;
-}
-
-/* The extra two rows of answers leave room to center the introduction on the lake. */
+/* The extra two rows of answers leave room to center the start button on the lake. */
 @media (max-width: 699px) {
-    #panel:has(#questionArea[hidden]) #message,
     #startArea {
         top: 76px;
     }

@@ -13,11 +13,11 @@ const scene = (() => {
     "KKK......KKMLHYYYYLLKK......",
     "........KDMMLHHHHLGLHLK.....",
     ".......KKDMMLLHHLLGLHHK.....",
-    "......KYGKDMMLLLLLgLLLMK....",
-    ".......KYYGKDMMLLLYGGGGgK...",
-    "........KMGYGKKgGYYGGggKKK..",
-    "........KDMgYGKVVVVVVCCKK...",
-    "........KDMgGDKVVVVVVVKK....",
+    "......KYGKDMMLLLLLGLLLMK....",
+    ".......KYYGKDMMLLLYYYYGGK...",
+    "........KYYYGKKgGGGggggKKK..",
+    "........KMGGYGKVVVVVVCCKK...",
+    "........KDMggDKVVVVVVVKK....",
     ".........KDDMMMDKKMLHLHK....",
     ".........KDDMMLLHLKMLKLK....",
     "..........KDDMMMLLKMLKMK....",
@@ -107,11 +107,13 @@ const scene = (() => {
 
   const holder = document.getElementById("scene");
   const shore = document.getElementById("shore");
+  const intro = document.getElementById("intro");
   const layers = Object.fromEntries([...holder.children].map((canvas) => [canvas.id, canvas.getContext("2d")]));
 
   let cell; // One art pixel, in CSS pixels. Always a whole number of device pixels.
   let columns, rows;
   let waterRow, deckRow, castleLeft, bridgeStart, spacing;
+  let skyHeight, extraSky, gateTop;
   let windows = [];
   let towerLights = [];
   let glints = [];
@@ -168,6 +170,7 @@ const scene = (() => {
     return mix(color, deep, Math.min(1, 0.32 + depth * 0.006));
   };
   const ripple = (depth) => Math.round(Math.sin(depth * 1.3) * (0.6 + depth * 0.02) + Math.sin(depth * 0.37) * 0.8);
+  const waveAt = (x, depth) => noise(x * 0.085 + 3, depth * 0.85);
 
   // ---------- Background ----------
 
@@ -201,8 +204,8 @@ const scene = (() => {
 
   const drawSky = () => {
     sunX = Math.round(castleLeft * 0.61);
-    sunY = Math.round(waterRow * 0.64);
-    sunRadius = Math.round(Math.min(waterRow * 0.125, columns * 0.078, 30));
+    sunY = extraSky + Math.round(skyHeight * 0.64);
+    sunRadius = Math.round(Math.min(skyHeight * 0.125, columns * 0.078, 30));
     for (let y = 0; y < waterRow; y++) {
       const band = Math.floor(y * 32 / waterRow) / 6.5;
       const tone = mix(sky[Math.floor(band)], sky[Math.ceil(band)], band % 1);
@@ -229,7 +232,7 @@ const scene = (() => {
 
   // The billows share a base, so even a tall, narrow sky has no holes between them.
   const drawCloudBank = (side, span, base) => {
-    const height = Math.min(waterRow * 0.23, span * 0.42);
+    const height = Math.min(skyHeight * 0.23, span * 0.42);
     const billows = [
       [0, 0.18, 0.78], [0.2, 0.19, 1], [0.37, 0.08, 0.74], [0.46, 0.1, 0.55],
       [0.61, 0.14, 0.66], [0.72, 0.065, 0.46], [0.8, 0.09, 0.32], [0.91, 0.08, 0.14],
@@ -249,11 +252,6 @@ const scene = (() => {
           for (let y = top; y < bottom; y++) paint(x, y, cloud[shade]);
         }
       }
-    }
-    // Thin wisps trail off the underside of the cloud.
-    for (const [u, drop, length] of [[0.22, 0.19, 0.34], [0.57, 0.14, 0.31], [0.68, 0.21, 0.12]]) {
-      const x = Math.round(span * (side === 1 ? u : u + length));
-      block(side === 1 ? x : columns - x, Math.round(base + height * drop), Math.round(span * length), 1, cloud[3]);
     }
   };
 
@@ -296,8 +294,8 @@ const scene = (() => {
 
   // On both shores the sun catches the inner slopes and the tips of the peaks.
   const drawMountains = (side, span, peaks) => {
-    const foot = Math.round(waterRow * 0.89);
-    const height = Math.min(waterRow * 0.3, span * 0.7);
+    const foot = waterRow - Math.round(skyHeight * 0.11);
+    const height = Math.min(skyHeight * 0.3, span * 0.7);
     for (const [position, rise, width] of peaks) {
       const peak = Math.round(sunX + side * span * position);
       const h = Math.round(height * rise);
@@ -323,7 +321,7 @@ const scene = (() => {
   const drawLand = () => {
     // A distant ridge continues behind both slopes, through the haze under the sun.
     for (let x = 0; x < columns; x++) {
-      const top = Math.round(waterRow * (0.77 + clouds(x * 0.035, 6) * 0.11));
+      const top = extraSky + Math.round(skyHeight * (0.77 + clouds(x * 0.035, 6) * 0.11));
       for (let y = top; y < waterRow; y++) paint(x, y, 0xf5abb0);
     }
     drawMountains(-1, sunX, [[0.9, 0.73, 0.42], [0.5, 1, 0.45], [0.28, 0.48, 0.39]]);
@@ -339,7 +337,7 @@ const scene = (() => {
       for (let x = 0; x < columns; x++) {
         const side = Math.min(1, Math.abs(x / castleLeft - valley) / 0.58);
         const ridge = 0.5 + smooth(side) * 0.48 + (clouds(x * 0.022, i + 7) - 0.5) * 0.75;
-        const top = Math.round(waterRow - 2 - height * waterRow * ridge);
+        const top = Math.round(waterRow - 2 - height * skyHeight * ridge);
         if (i === ridges.length - 1) treeline[x] = top;
         for (let y = top; y < waterRow; y++) {
           const face = noise((x + (i ? -1 : 1) * (y - top) * 0.54) * 0.09, i + 13);
@@ -356,8 +354,9 @@ const scene = (() => {
         block(x - half, top - height + j + 1, 2 * half + 1, 1, ridges[1][0]);
       }
     }
+  };
 
-    // Swallows over the valley.
+  const drawSwallows = () => {
     for (const [dx, dy] of [[-1.65, -0.4], [-1.25, -0.17], [-1.05, -0.62], [1.6, 0.28], [1.9, 0.07]]) {
       const x = sunX + Math.round(sunRadius * dx);
       const y = sunY + Math.round(sunRadius * dy);
@@ -395,7 +394,7 @@ const scene = (() => {
 
   const drawCastle = () => {
     windows = [];
-    const height = Math.min(146, deckRow - 4);
+    const height = Math.min(146, deckRow - extraSky - 4);
     const level = (fraction) => deckRow - Math.round(height * fraction);
     const tower = castleLeft + 58;
     const gate = castleLeft + 18;
@@ -499,6 +498,8 @@ const scene = (() => {
 
     // Gatehouse with a pointed arch and a pair of blue, forked standards.
     const parapet = deckRow - Math.max(38, Math.round(height * 0.33));
+    const turretHeight = Math.min(15, Math.round(height * 0.12));
+    gateTop = parapet - 5 - turretHeight - 6;
     facade(gate - 15, parapet, 31);
     cornice(gate - 15, parapet, 31);
     for (let x = gate - 15; x <= gate + 15; x += 5) facade(x - 1, parapet - 3, 3, parapet);
@@ -506,7 +507,7 @@ const scene = (() => {
       const top = parapet - 5;
       facade(x - 4, top, 9);
       cornice(x - 4, top, 9);
-      roof(x, top, 6, Math.min(15, Math.round(height * 0.12)));
+      roof(x, top, 6, turretHeight);
       windowAt(x - 1, top + 6, 4, 2);
       block(x - 3, top + 13, 7, 1, wall[0]);
       for (let i = -2; i <= 2; i++) {
@@ -550,7 +551,7 @@ const scene = (() => {
         block(px + w - 1, py, 1, Math.ceil(w / 2), 0x763962);
       }
     };
-    if (edge > 30 && deckRow > 84) {
+    if (edge > 30 && deckRow - extraSky > 84) {
       branch(-5, deckRow, 5, crown + 21, 11, 3);
       branch(6, crown + 23, 1, crown + 1, 6, -3);
       branch(5, crown + 22, 25, crown + 10, 6, 3);
@@ -577,24 +578,30 @@ const scene = (() => {
     const lake = rows - waterRow;
     for (let depth = 0; depth < lake; depth++) {
       const y = waterRow + depth;
-      const above = Math.max(0, waterRow - 1 - depth);
       const offset = ripple(depth);
-      const fade = Math.max(0, 1 - depth / 85);
+      const fade = 1 - smooth(Math.min(1, depth / 86));
+      const spread = sunRadius * 0.8 + depth * 0.36;
+      const panel = clamp((depth - 12) / 35, 0, 1);
       for (let x = 0; x < columns; x++) {
-        const wave = noise(x * 0.09 + 3, y * 0.78);
+        const wave = waveAt(x, depth);
+        const bend = Math.round((wave - 0.5) * Math.min(depth * 0.36, 14));
+        const above = Math.max(0, waterRow - 1 - depth + bend);
         const across = clamp(x + offset + Math.round((wave - 0.5) * 5), 0, columns - 1);
         let color = underwater(art[above * columns + across], depth);
-        // Broken streaks of reflected sunlight, narrowing toward the far shore.
-        const distance = Math.abs(x - sunX + offset * 2) / (sunRadius * 0.75 + depth * 0.32);
-        if (distance < 1 && fade > 0) {
-          const strength = (1 - distance) * fade;
-          color = mix(color, wave > 0.57 ? 0xffeca9 : 0xff8a99, strength * (wave > 0.57 ? 1 : 0.54));
+        // Distant hills merge into the water more quickly than the nearby banks.
+        const distanceToBank = Math.min(x - bridgeStart, castleLeft - x);
+        const haze = clamp(distanceToBank / 20, 0, 1) * Math.min(depth / 24, 1);
+        color = mix(color, deepWater[0], 0.38 * haze * fade);
+        // Small wave crests break the reflected sun into a path of warm light.
+        const distance = Math.abs(x - sunX + offset * 2) / spread;
+        if (distance < 1 && fade) {
+          const glow = (1 - smooth(distance)) * fade;
+          color = mix(color, 0xff9eaa, glow * 0.42);
+          if (wave > 0.5 + distance * 0.27) color = mix(color, 0xffdf99, glow * 0.82);
         }
-        if (wave > 0.78) color = mix(color, foam, wave > 0.9 ? 0.32 : 0.13);
-        if (wave < 0.19) color = mix(color, 0x100f36, 0.33);
-        if (!depth && random(x >> 2, 9) < 0.7) color = mix(foam, deepWater[0], 0.35);
+        if (wave > 0.78) color = mix(color, foam, (wave - 0.78) * 1.2);
+        if (wave < 0.24) color = mix(color, 0x100f36, 0.24 - wave);
         const shade = 1 - Math.min(1, Math.abs(x / columns - 0.5) * 3);
-        const panel = clamp((depth - 12) / 35, 0, 1);
         paint(x, y, mix(color, deepWater[1], 0.54 * panel * shade));
       }
     }
@@ -608,6 +615,8 @@ const scene = (() => {
 
   // Water lilies in the foreground, leaving the middle of the lake clear for play.
   const drawLilies = () => {
+    const ctx = layers.lilies;
+    ctx.canvas.height = 48;
     const flower = [
       ".....p.....",
       "..r.pwp.r..",
@@ -627,16 +636,22 @@ const scene = (() => {
       for (const [position, depth, size, bloom] of pads) {
         const dx = Math.round(spread * position);
         const x = side === 1 ? dx : columns - 1 - dx;
-        const y = rows - depth - (side === 1 ? 0 : Math.round((1 - position) * 9));
+        const y = ctx.canvas.height - depth - (side === 1 ? 0 : Math.round((1 - position) * 9));
         for (let j = -2; j <= 3; j++) {
           const half = Math.round(size * Math.sqrt(1 - (j / 3.2) ** 2));
           const color = j === -2 ? 0x62949e : j < 0 ? 0x3c6381 : j < 2 ? 0x304771 : 0x17153b;
-          block(x - half, y + j, half * 2, 1, color);
-          if (j === 0) block(x, y, half, 1, 0x201737);
+          ctx.fillStyle = css(color);
+          ctx.fillRect(x - half, y + j, half * 2, 1);
+          if (j === 0) {
+            ctx.fillStyle = "#201737";
+            ctx.fillRect(x, y, half, 1);
+          }
         }
         if (bloom) {
           flower.forEach((line, dy) => [...line].forEach((c, j) => {
-            if (c !== ".") paint(x + j - 5, y + dy - 6, colors[c]);
+            if (c === ".") return;
+            ctx.fillStyle = css(colors[c]);
+            ctx.fillRect(x + j - 5, y + dy - 6, 1, 1);
           }));
         }
       }
@@ -655,13 +670,14 @@ const scene = (() => {
       }
       paint(x, y, i % 3 ? 0xfff8db : 0xdba5dc);
     }
-    drawCloudBank(1, sunX * 0.76, waterRow * 0.51);
-    drawCloudBank(-1, (columns - sunX) * 0.81, waterRow * 0.45);
+    drawCloudBank(1, sunX * 0.76, extraSky + skyHeight * 0.51);
+    drawCloudBank(-1, (columns - sunX) * 0.81, extraSky + skyHeight * 0.45);
     drawLand();
     drawCrag();
     drawCastle();
     drawBank();
     drawWater();
+    drawSwallows();
     drawLilies();
     const ctx = layers.backdrop;
     const image = ctx.createImageData(columns, rows);
@@ -679,8 +695,12 @@ const scene = (() => {
     ctx.fillStyle = css(color);
     ctx.fillRect(x, y, 1, 1);
     const depth = waterRow - 1 - y;
-    ctx.fillStyle = css(underwater(color, depth));
-    ctx.fillRect(x - ripple(depth), waterRow + depth, 1, 1);
+    const rx = x - ripple(depth);
+    const wave = waveAt(rx, depth);
+    const ry = waterRow + depth + Math.round((wave - 0.5) * Math.min(depth * 0.12, 5));
+    if (rx < 0 || rx >= columns || ry >= rows) return;
+    ctx.fillStyle = css(mix(underwater(color, depth), art[ry * columns + rx], 0.48 * wave));
+    ctx.fillRect(rx, ry, 1, 1);
   };
 
   // All flags share a silhouette. A light check or cross distinguishes the two colors.
@@ -843,7 +863,7 @@ const scene = (() => {
     for (const { x, y, width, phase } of glints) {
       const shine = Math.sin(now / 1100 + phase);
       if (shine < 0.35) continue;
-      ctx.globalAlpha = 0.45;
+      ctx.globalAlpha = (shine - 0.35) * 0.42;
       ctx.fillRect(x + Math.round(shine * 2), y, width, 1);
     }
     ctx.globalAlpha = 1;
@@ -867,11 +887,11 @@ const scene = (() => {
   const compactScore = { font: '28px "Jacquard 24"', leading: 20, ascent: 17, descent: 5 };
   const small = { font: '21px "Jacquard 12"', leading: 15, ascent: 13, descent: 4 };
 
-  const drawResultFrame = (ctx, center, top, height, compact) => {
+  const drawResultFrame = (ctx, center, top, height, compact, maxWidth) => {
     const perfect = banner.score === steps;
     const size = compact ? 10 : 13;
     const bottom = top + height;
-    const half = Math.min(center - 5, compact ? 59 : 94);
+    const half = Math.min(Math.floor(maxWidth / 2) - 3, compact ? 59 : 94);
     ctx.save();
     ctx.textAlign = "center";
     ctx.font = `700 ${size}px Grenze, Georgia, serif`;
@@ -887,10 +907,11 @@ const scene = (() => {
     label(`${banner.accuracy}% Accuracy · ${banner.time}`, bottom + size + 2, "#fff8dc", half * 2);
 
     // A gold rule on each side of the heading, tipped with a faceted diamond.
+    const axis = Math.floor(center);
     const inset = Math.min(half - 3, Math.ceil(ctx.measureText("Journey Complete").width / 2) + 5);
     const mid = top - Math.round(size / 2) - (compact ? 3 : 5);
     for (const side of [-1, 1]) {
-      const x = center + side * half;
+      const x = axis + side * half;
       ctx.fillStyle = "#633860";
       ctx.fillRect(x, mid, -side * (half - inset), 2);
       ctx.fillStyle = "#fac16e";
@@ -904,7 +925,7 @@ const scene = (() => {
     }
     if (perfect) {
       const crown = ["......Y......", "Y....YGY....Y", "GY..YGGGY..YG", "GGYYGGGGGYYGG", ".GGGGGbGGGGG.", ".gGGGGGGGGGg.", ".YYYYYYYYYYY."];
-      const x = center - 6;
+      const x = axis - 6;
       const y = top - size - (compact ? 12 : 15);
       crown.forEach((row, dy) => [...row].forEach((c, dx) => {
         if (c === ".") return;
@@ -921,17 +942,28 @@ const scene = (() => {
     const result = banner !== "title";
     const bannerLines = result ? [`${banner.score} of ${steps}`] : ["Hearo's", "Journey"];
     const plan = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-    const skyRoom = sunY - sunRadius - 2;
-    const compact = skyRoom < 74 || castleLeft < 165;
+    // Center on the screen. The sky is wider above the gatehouse, up to the stair tower.
+    const center = holder.clientWidth / (2 * cell);
+    const clearWidth = 2 * (castleLeft - center - 5);
+    const maxWidth = Math.min(castleLeft - 5, clearWidth + 66);
+    const compact = maxWidth < 180 || sunY - sunRadius < 76;
+    let skyRoom = sunY - sunRadius - 3;
+    let introRoom = 0;
+    if (!result) {
+      intro.hidden = false;
+      intro.style.maxWidth = `${Math.floor(maxWidth * cell)}px`;
+      introRoom = Math.ceil(intro.offsetHeight / cell) + 5;
+      if (clearWidth * cell < intro.scrollWidth) skyRoom = Math.min(skyRoom, gateTop - 2);
+    } else if (clearWidth < (compact ? 85 : 110)) {
+      skyRoom = Math.min(skyRoom, gateTop - 2);
+    }
     const crownRoom = banner.score === steps ? 10 : 0;
     const padding = compact ? 14 : 19;
-    const highest = result ? Math.max(17, skyRoom - padding * 2 - crownRoom) : deckRow - knightHeight - 4;
+    const highest = result ? Math.max(17, skyRoom - padding * 2 - crownRoom) : skyRoom - introRoom - 3;
     const styles = result ? [[grand, 1], [large, 1], [medium, 1], [compactScore, 1], [small, 1]] : [
-      [large, 2, true], [large, 1, true], [large, 1, false],
-      [medium, 1, false], [small, 1, true], [small, 1, false],
+      [large, 2, true], [large, 1, true], [medium, 1, true], [compactScore, 1, true],
+      [large, 1, false], [medium, 1, false], [small, 1, true], [small, 1, false],
     ];
-    const room = castleLeft - 5;
-    const maxWidth = result ? room - 10 : room;
     const options = styles.map(([type, zoom, joined]) => {
       const lines = joined ? [bannerLines.join(" ")] : bannerLines;
       plan.font = type.font;
@@ -951,15 +983,16 @@ const scene = (() => {
     const filled = (x, y) => x >= 0 && y >= 0 && x < width && y < height && data[(y * width + x) * 4 + 3] > 127;
 
     const ctx = layers.banner;
-    const left = Math.max(1, Math.round((room - width * zoom) / 2));
+    const left = Math.round(center - width * zoom / 2);
     const top = result ? padding + crownRoom + Math.max(0, Math.round((highest - height) / 2)) :
-      Math.round(clamp((highest - height * zoom) * 0.42, 2, 60));
+      Math.round(clamp((skyRoom - height * zoom - introRoom) / 2, 2, 60));
+    if (!result) intro.style.top = `${(top + height * zoom + 5) * cell}px`;
     // Use a sharper backing canvas for the small labels. Keep the score on the art grid.
     const scale = result ? Math.min(4, Math.round(cell * devicePixelRatio)) : 1;
     ctx.canvas.width = columns * scale;
     ctx.canvas.height = (top + height * zoom + padding + 3) * scale;
     ctx.scale(scale, scale);
-    if (result) drawResultFrame(ctx, Math.round(room / 2), top, height, compact);
+    if (result) drawResultFrame(ctx, center, top, height, compact, maxWidth);
     // Drawn twice: a dark edge and shadow first, then the letters.
     for (const letters of [false, true]) {
       for (let y = 0; y < height; y++) {
@@ -1034,11 +1067,19 @@ const scene = (() => {
     columns = Math.ceil(width / cell);
     rows = Math.ceil(height / cell);
     const stageRows = Math.floor(stage / cell);
-    waterRow = stageRows - clamp(Math.round(stageRows * 0.17), 12, 34);
-    deckRow = waterRow - clamp(Math.round(stageRows * 0.19), 23, 40);
+    skyHeight = stageRows - clamp(Math.round(stageRows * 0.17), 12, 34);
+    deckRow = skyHeight - clamp(Math.round(stageRows * 0.19), 23, 40);
     castleLeft = Math.round(columns - clamp(columns * 0.35, 66, 142));
     bridgeStart = Math.round(clamp(columns * 0.08, 20, 38)) + 9;
     spacing = (castleLeft - bridgeStart) / steps;
+
+    // Reserve sky for the opening and results on short screens. Slide it out of
+    // view during play so the knight and castle keep their size and alignment.
+    extraSky = Math.max(0, Math.min(145, Math.ceil(342 / cell)) - deckRow);
+    holder.style.setProperty("--sky-offset", `${-extraSky * cell}px`);
+    rows += extraSky;
+    waterRow = skyHeight + extraSky;
+    deckRow += extraSky;
 
     for (const { canvas } of Object.values(layers)) {
       canvas.width = columns;
@@ -1058,10 +1099,21 @@ const scene = (() => {
     return canvas.animate({ opacity }, { duration: calm.matches ? 0 : 450, easing: "ease", fill: "forwards" }).finished;
   };
 
+  // Pan only when changing screens. A resize should redraw directly at the new position.
+  const pan = (playing) => {
+    if (!extraSky || calm.matches) return;
+    const from = playing ? "none" : "translateY(var(--sky-offset))";
+    for (const { canvas } of [layers.backdrop, layers.bridge, layers.actors]) {
+      canvas.animate([{ transform: from }, {}], { duration: 450, easing: "ease" });
+    }
+  };
+
   return {
     // Resolves when the last bridge is gone and the knight is back at the start.
     async begin() {
       playStart = 0;
+      intro.hidden = true;
+      pan(true);
       fade("banner", 0);
       banner = null;
       sparkles = [];
@@ -1098,6 +1150,7 @@ const scene = (() => {
     showResult(score, accuracy, time) {
       banner = { score, accuracy, time };
       drawBanner();
+      pan(false);
       fade("banner", 1);
     },
     async open() {
@@ -1105,7 +1158,7 @@ const scene = (() => {
       const resize = new ResizeObserver(layout);
       resize.observe(holder);
       resize.observe(shore);
-      await Promise.allSettled([large, small].map(({ font }) => document.fonts.load(font)));
+      await Promise.allSettled([large.font, small.font, "500 19px Grenze"].map((font) => document.fonts.load(font)));
       if (banner === undefined) {
         banner = "title";
         drawBanner();

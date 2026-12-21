@@ -203,12 +203,14 @@ const finishGame = () => {
   const summary = document.createElement("span");
   summary.className = "visually-hidden";
   summary.textContent = `Journey complete. ${correctAnswers} of ${questionCount} correct. ${accuracy}% accuracy in ${seconds} seconds. `;
-  element("message").replaceChildren(summary, newBest ? "New high score!" : bestText());
+  const record = newBest ? "New high score!" : bestText();
+  summary.textContent += record;
+  element("message").replaceChildren(summary);
+  element("best").textContent = record;
   element("questionArea").hidden = true;
   element("startArea").hidden = false;
   element("startButton").textContent = "Play Again";
   element("startButton").focus();
-  element("best").hidden = true;
 };
 
 // ---------- High score ----------

@@ -1,8 +1,6 @@
 # Hearo's Journey
 An [ear training game](https://hearos-journey.onrender.com/) for anyone looking to practice their interval recognition!
 
-![banner_image](https://i.imgur.com/zJUR1O2.png)
-
 ## How to Play
 Once you click "Begin the Journey", the first interval will play twice. If you need to hear the interval again, simply press the "Replay Interval" button. When you know the answer, tap it. The game shows whether you were right, and you can replay the interval before moving on to the next step.
 
