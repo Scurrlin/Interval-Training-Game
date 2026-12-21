@@ -1,5 +1,5 @@
 // The pixel-art landscape: a knight, a lake and a castle, all drawn in code.
-// Each answered interval builds the next arch. Its height follows the change in pitch.
+// Each answer builds half of a stone arch and raises one flag.
 const scene = (() => {
   // ---------- Knight ----------
 
@@ -79,9 +79,8 @@ const scene = (() => {
   const knightHeight = knightTop.length + standing.length;
   const capeRoom = 6;
 
-  const flagMap = ["wGGGG..", "wGGGGGG", "wGGGGGg", "wGGGgg.", "wgg....", "w......", "w......", "w......", "w......", "w......", "w......"];
-  const brokenMap = ["w..", "ww.", ".w.", "w..", "wrr", "wr.", "w.."];
-  const markColors = { w: 0x492a4c, G: 0xffd861, g: 0xe48049, r: 0xd6425a };
+  const blueFlag = [0x203b96, 0x235ded, 0x76cfff];
+  const redFlag = [0x8c244a, 0xd63155, 0xff8590];
 
   // ---------- Palettes, dark to light ----------
 
@@ -112,18 +111,19 @@ const scene = (() => {
 
   let cell; // One art pixel, in CSS pixels. Always a whole number of device pixels.
   let columns, rows;
-  let waterRow, startRow, gateRow, castleLeft, stops, spacing;
+  let waterRow, deckRow, castleLeft, bridgeStart, spacing;
   let windows = [];
+  let towerLights = [];
   let glints = [];
 
-  let road = []; // Semitones up or down for each step
   let marks = []; // Whether each answered step was right
-  let built = 0; // Arches finished
-  let building; // The arch, or the castle lights, being drawn now
-  let place = 0; // Where the knight stands: 0 to 10 are the stops, 11 is the castle gate
+  let built = 0; // Completed half-arches
+  let building; // The bridge section or castle lights being drawn
+  let place = 0; // 0 to 10 along the bridge, then 11 at the gate
   let walk;
   let arrived = false;
-  let bannerLines;
+  let banner; // Set to "title" once fonts load, null during play, then the round's results
+  let sparkles = [];
   let playStart = 0;
   let frameId = 0;
   let idleId = 0;
@@ -252,20 +252,28 @@ const scene = (() => {
     }
   };
 
-  const drawFir = (x, base, height, tone) => {
-    for (let i = 0; i < height; i++) {
-      const half = Math.floor((i / height) * height * 0.24 + (i % 4) * 0.45);
+  const drawFir = (x, base, height) => {
+    // The lit edge of each tier faces the setting sun.
+    block(x - 1, base - 5, 3, 6, forest[0]);
+    for (let i = 0; i < height - 2; i++) {
+      const tier = (i % 5) / 4;
+      const half = Math.floor(i * (0.14 + tier * 0.16));
       for (let dx = -half; dx <= half; dx++) {
-        const light = tone + (dx < 0 ? 0.22 : -0.1) + (i % 4 === 3 ? -0.2 : 0) + random(x + dx, base - i) * 0.14;
-        paint(x + dx, base - height + i, pick(forest, light, x + dx, i, 0.3));
+        const light = 0.38 - dx / (half + 1) * 0.36 - tier * 0.19 + random(x + dx, i) * 0.2;
+        paint(x + dx, base - height + i, pick(forest, light, x + dx, i, 0.2));
       }
     }
   };
 
-  const drawBush = (x, base, size, palette = leaves) => {
+  const drawBush = (x, base, size, palette = leaves, shade = 0) => {
+    const root = Math.round(size * 0.6);
+    for (let i = 0; i < root; i++) {
+      const half = Math.round(root * Math.sqrt(1 - (i / root) ** 2));
+      block(x - half, base - i, 2 * half + 1, 1, palette[i > 1 ? 1 : 0]);
+    }
     const puffs = Array.from({ length: 6 }, (_, i) => ({
       x: x + (random(x, i) - 0.5) * size * 1.3,
-      y: base - size * 0.35 - random(i, x) * size * 0.8,
+      y: base - size * (0.28 + random(i, x) * 0.58),
       radius: size * (0.3 + random(x + i, base) * 0.22),
     })).sort((a, b) => a.y - b.y);
     for (const puff of puffs) {
@@ -274,7 +282,8 @@ const scene = (() => {
           const dx = (px - puff.x) / puff.radius;
           const dy = (py - puff.y) / puff.radius;
           const edge = dx * dx + dy * dy + random(px, py) * 0.35;
-          if (edge < 1.1) paint(px, py, pick(palette, 0.52 - dx * 0.22 - dy * 0.36 + (random(py, px) - 0.5) * 0.3, px, py, 0.4));
+          const light = 0.53 - dx * 0.22 - dy * 0.36 + (random(py, px) - 0.5) * 0.26;
+          if (edge < 1.1) paint(px, py, pick(palette, light - shade, px, py, 0.32));
         }
       }
     }
@@ -301,11 +310,11 @@ const scene = (() => {
         }
       }
     });
-    for (let x = 0; x < columns; x += 3) {
+    for (let x = 0; x < columns; x += 2 + Math.floor(random(x, 11) * 3)) {
       const top = treeline[x];
-      const height = Math.floor(4 + random(x, 4) * 9);
+      const height = Math.round(2 + noise(x * 0.06, 15) * 7 + random(x, 4) * 4);
       for (let j = 0; j < height; j++) {
-        const half = Math.floor(j * 0.32 + (j % 3) * 0.24);
+        const half = Math.floor(j * 0.26 + (j % 4) * 0.18);
         block(x - half, top - height + j + 1, 2 * half + 1, 1, ridges[2][0]);
       }
     }
@@ -326,28 +335,31 @@ const scene = (() => {
 
   const drawCrag = () => {
     for (let x = castleLeft - 7; x < columns; x++) {
-      const top = x < castleLeft ? gateRow + (castleLeft - x) * 3 : gateRow;
+      const top = x < castleLeft ? deckRow + (castleLeft - x) * 3 : deckRow;
       for (let y = Math.round(top); y < waterRow; y++) {
         const ledge = clouds(x * 0.09 + y * 0.05, y * 0.24) * 1.25 - 0.12;
         const crack = noise(x * 0.35 + y * 0.12, y * 0.09) < 0.2 ? -0.25 : 0;
-        paint(x, y, pick(cliff, ledge + crack - ((y - gateRow) / (waterRow - gateRow)) * 0.12, x, y, 0.5));
+        paint(x, y, pick(cliff, ledge + crack - ((y - deckRow) / (waterRow - deckRow)) * 0.12, x, y, 0.5));
       }
     }
-    for (let x = castleLeft + 4; x < columns; x += 9) {
-      if (random(x, 5) < 0.75) drawBush(x + Math.floor(random(x, 6) * 6), waterRow - Math.floor(random(x, 8) * 5), 6 + random(x, 7) * 6);
+    // Low clusters rooted in the rock, with gaps of bare stone between them.
+    for (let x = castleLeft + 7; x < columns; x += 17 + Math.floor(random(x, 3) * 14)) {
+      const base = waterRow - 1 - Math.floor(random(x, 8) * 5);
+      drawBush(x, base, 6 + random(x, 7) * 5, leaves, 0.12);
+      drawBush(x + 7, base + 1, 4 + random(x, 6) * 4, leaves, 0.2);
     }
   };
 
   const drawCastle = () => {
     windows = [];
     const width = columns - castleLeft;
-    const height = Math.min(146, gateRow - 4);
-    const level = (fraction) => gateRow - Math.round(height * fraction);
-    const clock = castleLeft + Math.min(58, width - 19);
+    const height = Math.min(146, deckRow - 4);
+    const level = (fraction) => deckRow - Math.round(height * fraction);
+    const tower = castleLeft + Math.min(58, width - 19);
     const gate = castleLeft + 18;
 
     // Sunlit limestone, lavender mortar and a shadow on the return of each wall.
-    const facade = (x, top, w, base = gateRow) => {
+    const facade = (x, top, w, base = deckRow) => {
       for (let y = top; y < base; y++) {
         for (let i = 0; i < w; i++) {
           const brick = random(Math.floor((x + i + (y % 2) * 2) / 4), y);
@@ -389,72 +401,64 @@ const scene = (() => {
       facade(x - half, top, 2 * half + 1);
       cornice(x - half, top, 2 * half + 1);
       roof(x, top, half + 2, h);
-      for (let y = top + 6; y < gateRow - 9; y += 15) windowAt(x - 2, y, 5, 2);
+      for (let y = top + 6; y < deckRow - 9; y += 15) windowAt(x - 2, y, 5, 2);
     };
 
-    // The long gallery and its two stair towers give way to the belfry on phones.
+    // The long gallery and its two stair towers give way to the main tower on phones.
     if (width >= 97) {
       const end = columns - 16;
       const eaves = level(0.34);
       turret(end - 6, level(0.54), 6, Math.round(height * 0.22));
-      facade(clock, eaves, end - clock);
-      roof(Math.floor((clock + end) / 2), eaves, Math.floor((end - clock) / 2) + 1, Math.round(height * 0.16), Math.floor((end - clock) / 3));
-      cornice(clock, eaves, end - clock);
-      for (let x = clock + 17; x < end - 7; x += 8) {
+      facade(tower, eaves, end - tower);
+      roof(Math.floor((tower + end) / 2), eaves, Math.floor((end - tower) / 2) + 1, Math.round(height * 0.16), Math.floor((end - tower) / 3));
+      cornice(tower, eaves, end - tower);
+      for (let x = tower + 17; x < end - 7; x += 8) {
         windowAt(x, eaves + 6, 7);
-        if (gateRow - eaves > 33) windowAt(x, eaves + 21, 8);
+        if (deckRow - eaves > 33) windowAt(x, eaves + 21, 8);
       }
       turret(end, level(0.29), 8, Math.round(height * 0.16));
     }
-    if (height > 82) turret(clock - 18, level(0.54), 5, Math.round(height * 0.21));
+    if (height > 82) turret(tower - 18, level(0.54), 5, Math.round(height * 0.21));
 
-    // Clock tower. The bell hangs free between the piers above the clock face.
-    const peak = gateRow - height + 8;
+    // The window above the gallery lights up last, from its sill to its pointed arch.
+    const peak = deckRow - height + 8;
     const roofHeight = Math.round(height * 0.21);
     const eaves = peak + roofHeight;
-    const hasBell = height >= 78;
-    const balcony = eaves + (hasBell ? 16 : 2);
-    const dialY = balcony + 12;
-    facade(clock - 12, eaves, 25);
-    roof(clock, eaves, 15, roofHeight);
+    facade(tower - 12, eaves, 25);
+    roof(tower, eaves, 15, roofHeight);
     for (let i = 0; i < 16; i++) {
       const y = peak - 7 + Math.round(Math.sin(i * 0.4));
       const length = i < 10 ? 5 : 5 - Math.round((i - 10) / 2);
-      block(clock + i + 1, y, 1, length, steel.B);
-      paint(clock + i + 1, y, steel.C);
-      paint(clock + i + 1, y + length - 1, steel.b);
+      block(tower + i + 1, y, 1, length, steel.B);
+      paint(tower + i + 1, y, steel.C);
+      paint(tower + i + 1, y + length - 1, steel.b);
     }
-    if (hasBell) {
-      cornice(clock - 12, eaves, 25);
-      block(clock - 7, eaves + 5, 15, 11, slate[0]);
-      block(clock - 5, eaves + 3, 11, 2, slate[0]);
-      block(clock, eaves + 3, 1, 4, steel.G);
-      for (let i = 0; i < 7; i++) {
-        const half = [1, 2, 3, 3, 3, 4, 5][i];
-        block(clock - half, eaves + 6 + i, half * 2 + 1, 1, steel.g);
-        block(clock - half, eaves + 6 + i, half + 1, 1, steel.G);
-        paint(clock - half + 1, eaves + 6 + i, steel.Y);
-      }
-      block(clock - 1, eaves + 13, 3, 2, steel.G);
-    }
-    cornice(clock - 12, balcony, 25);
-    for (let dy = -9; dy <= 9; dy++) {
-      for (let dx = -9; dx <= 9; dx++) {
-        const r = Math.hypot(dx, dy);
-        if (r > 9) continue;
-        const tick = r >= 5.5 && Math.abs(Math.sin(Math.atan2(dy, dx) * 6)) < 0.42;
-        const hand = (dx === 0 && dy >= -5 && dy <= 0) || (dx === -dy && dx >= 0 && dx <= 3);
-        const color = r > 8 ? wall[0] : r > 7 ? steel.G : hand || tick || r <= 1 ? steel.Y : slate[1];
-        paint(clock + dx, dialY + dy, color);
+
+    cornice(tower - 12, eaves, 25);
+    const sill = eaves + (height < 78 ? 17 : 23);
+    towerLights = [];
+    for (let y = sill - 1; y >= eaves + 5; y--) {
+      const row = y - eaves - 5;
+      const half = [0, 2, 3, 4, 5, 5][row] ?? 6;
+      for (let dx = -half - 2; dx <= half + 2; dx++) {
+        const edge = Math.abs(dx) - half;
+        const divider = dx === 0 && row >= 4;
+        const color = edge === 2 ? wall[3] : edge === 1 ? wall[0] : divider ? wall[1] : glass;
+        paint(tower + dx, y, color);
+        if (color === glass) {
+          const light = edge === 0 || row < 3 ? 0xffad51 : Math.abs(dx) === 2 ? 0xffed94 : 0xffcc60;
+          towerLights.push([tower + dx, y, light]);
+        }
       }
     }
-    cornice(clock - 12, dialY + 10, 25);
-    for (let y = dialY + 16; y < gateRow - 11; y += 16) {
-      for (const offset of [-8, -2, 4]) windowAt(clock + offset, y, 7);
+    cornice(tower - 12, sill, 25);
+    for (let y = sill + 6; y < deckRow - 9; y += 16) {
+      for (const offset of [-8, -2, 4]) windowAt(tower + offset, y, 7);
+      if (y === sill + 6 && y + 12 < deckRow) cornice(tower - 12, y + 10, 25);
     }
 
     // Gatehouse with a pointed arch and a pair of blue, forked standards.
-    const parapet = gateRow - Math.max(38, Math.round(height * 0.33));
+    const parapet = deckRow - Math.max(38, Math.round(height * 0.33));
     facade(gate - 15, parapet, 31);
     cornice(gate - 15, parapet, 31);
     for (let x = gate - 15; x <= gate + 15; x += 5) facade(x - 1, parapet - 3, 3, parapet);
@@ -471,57 +475,62 @@ const scene = (() => {
         paint(x + i, top + 22 - Math.abs(i), steel.G);
       }
     }
-    for (let y = gateRow - 33; y < gateRow; y++) {
-      const rise = Math.max(0, gateRow - 20 - y);
+    for (let y = deckRow - 33; y < deckRow; y++) {
+      const rise = Math.max(0, deckRow - 20 - y);
       const half = Math.round(9 * (1 - (rise / 13) ** 1.6));
       for (let dx = -half - 2; dx <= half + 2; dx++) {
         const rim = Math.abs(dx) - half;
-        const grille = y < gateRow - 22 && (dx % 3 === 0 || y % 4 === 0);
+        const grille = y < deckRow - 22 && (dx % 3 === 0 || y % 4 === 0);
         const color = rim === 2 ? wall[2] : rim === 1 ? wall[5] : rim === 0 ? wall[0] : grille ? 0x5b385f : 0x281838;
         paint(gate + dx, y, color);
       }
     }
-    for (let x = columns - 3; x > gate + 20; x -= 10) {
-      if (x > clock + 13) drawFir(x, gateRow, 12 + Math.floor(random(x, 5) * 19), 0.35);
-      drawBush(x, gateRow + 2, 6 + random(x, 3) * 6, x % 3 === 0 ? blossom : leaves);
+    for (let x = columns - 5; x > tower + 13; x -= 7 + Math.floor(random(x, 10) * 9)) {
+      drawFir(x, deckRow, 13 + Math.floor(random(x, 5) * 18));
+    }
+    for (let x = gate + 24; x < columns; x += 6 + Math.floor(random(x, 14) * 7)) {
+      const flowers = random(x, 11) > 0.7;
+      drawBush(x, deckRow + 2, (flowers ? 4 : 6) + random(x, 3) * 5, flowers ? blossom : leaves);
     }
   };
 
   const drawBank = () => {
-    const edge = Math.round(stops[0]) + 2;
+    const edge = bridgeStart;
     // Overhanging cherry boughs frame the knight without obscuring his silhouette.
-    const crown = startRow - Math.min(58, Math.floor(startRow * 0.64));
-    const branch = (x, y, endX, endY, thick) => {
-      const steps = Math.max(Math.abs(endX - x), Math.abs(endY - y));
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const px = Math.round(lerp(x, endX, t));
-        const py = Math.round(lerp(y, endY, t));
-        const w = Math.ceil(thick * (1 - t * 0.55));
+    const crown = deckRow - Math.min(58, Math.floor(deckRow * 0.64));
+    const branch = (x, y, endX, endY, thick, bend) => {
+      const length = Math.max(Math.abs(endX - x), Math.abs(endY - y));
+      for (let i = 0; i <= length; i++) {
+        const t = i / length;
+        const bow = Math.sin(t * Math.PI) * bend;
+        const px = Math.round(lerp(x, endX, t) + bow);
+        const py = Math.round(lerp(y, endY, t) - bow);
+        const w = Math.max(1, Math.round(thick * (1 - t * 0.65)));
         block(px, py, w, w, 0x301d45);
-        paint(px + w - 1, py, 0x763962);
+        block(px + w - 1, py, 1, Math.ceil(w / 2), 0x763962);
       }
     };
-    if (edge > 30 && startRow > 84) {
-      branch(-4, startRow, 6, crown + 25, 10);
-      branch(6, crown + 25, 0, crown + 2, 6);
-      branch(5, crown + 22, 19, crown + 13, 5);
-      branch(18, crown + 14, 40, crown + 7, 3);
-      branch(13, crown + 15, 19, crown - 1, 3);
-      for (const [x, y, r] of [[2, 5, 20], [19, 6, 15], [28, 10, 12], [40, 10, 8], [11, 14, 12]]) {
+    if (edge > 30 && deckRow > 84) {
+      branch(-5, deckRow, 5, crown + 21, 11, 3);
+      branch(6, crown + 23, 1, crown + 1, 6, -3);
+      branch(5, crown + 22, 25, crown + 10, 6, 3);
+      branch(20, crown + 11, 43, crown + 7, 3, 2);
+      branch(13, crown + 15, 17, crown - 3, 4, -2);
+      branch(28, crown + 8, 34, crown - 1, 3, -2);
+      for (const [x, y, r] of [[1, 4, 19], [16, 3, 14], [28, 5, 12], [36, 7, 8], [42, 11, 6], [22, 11, 10], [6, 15, 13]]) {
         drawBush(x, crown + y, r, blossom);
       }
     }
-    for (let x = 0; x < edge - 16; x += 5) drawBush(x, startRow + 2, 6 + random(x, 1) * 6);
-    for (let y = startRow; y < waterRow; y++) {
+    for (let x = 0; x < edge - 16; x += 5) drawBush(x, deckRow + 2, 6 + random(x, 1) * 6);
+    for (let y = deckRow; y < waterRow; y++) {
       for (let x = 0; x < edge; x++) {
-        const color = y < startRow + 2 ? stone[y === startRow ? 4 : 3] : masonry(x, y);
+        const color = y < deckRow + 2 ? stone[y === deckRow ? 4 : 3] : masonry(x, y);
         paint(x, y, color);
       }
     }
     for (let x = 0; x < edge - 4; x += 6) {
       drawBush(x, waterRow, 5 + random(x, 12) * 5);
-      if (x < edge - 14) drawBush(x, startRow + 4, 5 + random(x, 8) * 6, x % 12 ? blossom : leaves);
+      if (x < edge - 14) drawBush(x, deckRow + 4, 5 + random(x, 8) * 6, x % 12 ? blossom : leaves);
     }
   };
 
@@ -570,19 +579,23 @@ const scene = (() => {
     ];
     const colors = { p: 0xff96b6, w: 0xffdad0, r: 0xba5289, Y: 0xffdd86 };
     for (const side of [1, -1]) {
-      const spread = Math.min(Math.floor(columns * 0.27), 112);
-      for (let i = 0; i < spread / 5; i++) {
-        const dx = Math.floor(random(i, side) * spread);
+      const spread = Math.min(Math.floor(columns * (side === 1 ? 0.24 : 0.21)), side === 1 ? 108 : 95);
+      // Place the pads in staggered groups so their blossoms never cover one another.
+      const pads = spread < 70
+        ? [[0.29, 20, 8, true], [0.68, 15, 6], [0.2, 9, 7], [0.8, 5, 8, true]]
+        : [[0.13, 33, 8], [0.32, 26, 12, true], [0.14, 21, 9], [0.57, 19, 9],
+          [0.39, 13, 7], [0.71, 11, 12, true], [0.16, 6, 11, side === 1], [0.88, 5, 8]];
+      for (const [position, depth, size, bloom] of pads) {
+        const dx = Math.round(spread * position);
         const x = side === 1 ? dx : columns - 1 - dx;
-        const y = rows - 2 - Math.floor((1 - dx / spread) * (0.18 + 0.82 * random(side, i)) * Math.min(48, spread * 0.6));
-        const size = 4 + Math.floor(random(i, 93) * 10);
+        const y = rows - depth - (side === 1 ? 0 : Math.round((1 - position) * 9));
         for (let j = -2; j <= 3; j++) {
           const half = Math.round(size * Math.sqrt(1 - (j / 3.2) ** 2));
           const color = j === -2 ? 0x62949e : j < 0 ? 0x3c6381 : j < 2 ? 0x304771 : 0x17153b;
           block(x - half, y + j, half * 2, 1, color);
-          if (j === 0) block(x, y + j, half, 1, 0x201737);
+          if (j === 0) block(x, y, half, 1, 0x201737);
         }
-        if (i % 4 === 1) {
+        if (bloom) {
           flower.forEach((line, dy) => [...line].forEach((c, j) => {
             if (c !== ".") paint(x + j - 5, y + dy - 6, colors[c]);
           }));
@@ -622,38 +635,6 @@ const scene = (() => {
 
   // ---------- Bridge ----------
 
-  // Shorter spans on phones need a gentler slope. Keep the same scale for every interval.
-  let heights = [];
-  const maxRise = () => Math.min(2, spacing / 10);
-  const measureRoad = () => {
-    const totals = [0];
-    for (const semitones of road) totals.push(totals.at(-1) + semitones);
-    const up = Math.max(1, ...totals);
-    const down = Math.max(1, ...totals.map((total) => -total));
-    const rise = Math.min(maxRise(), (startRow - knightHeight - 6) / up, (waterRow - startRow - 7) / down);
-    heights = totals.map((total) => startRow - total * rise);
-  };
-
-  // Flat, then a flight of stairs, then flat again.
-  const flight = (from, to, start, width, count, x) => {
-    const tread = Math.min(2, (width - Math.min(4, width * 0.3)) / 12);
-    const margin = (width - tread * count) / 2;
-    const stair = clamp(Math.ceil((x - start - margin) / tread), 0, count);
-    return Math.round(lerp(from, to, count ? stair / count : 0));
-  };
-  const surface = (x) => {
-    if (x >= castleLeft) return gateRow;
-    if (!road.length || x <= stops[0]) return startRow;
-    if (x >= stops[steps]) return flight(heights[steps], gateRow, stops[steps], castleLeft - stops[steps], 6, x);
-    const index = Math.min(steps - 1, Math.floor((x - stops[0]) / spacing));
-    return flight(heights[index], heights[index + 1], stops[index], spacing, Math.abs(road[index]), x);
-  };
-  const footing = (x) => {
-    let total = 0;
-    for (let i = -3; i <= 3; i++) total += surface(x + i);
-    return total / 7;
-  };
-
   const drawBuilt = ([x, y, color]) => {
     const ctx = layers.bridge;
     ctx.fillStyle = css(color);
@@ -663,52 +644,55 @@ const scene = (() => {
     ctx.fillRect(x - ripple(depth), waterRow + depth, 1, 1);
   };
 
-  // Every pixel of one step, in the order it's built: course by course, up out of the water.
-  const archPixels = (index) => {
-    const pier = spacing > 16 ? 6 : spacing < 12 ? 2 : 3;
-    const from = index ? Math.round(stops[index]) + pier / 2 : Math.round(stops[0]) + 2;
-    const to = Math.round(stops[index + 1]) + pier / 2;
-    const middle = (from + to - pier - 1) / 2;
-    const half = (to - pier - from) / 2;
+  // All flags share a silhouette. A light check or cross distinguishes the two colors.
+  const flagPixels = (index) => {
+    const correct = marks[index];
+    const [shade, cloth, highlight] = correct ? blueFlag : redFlag;
+    const width = spacing < 12 ? 6 : 9;
+    const left = Math.round(bridgeStart + (index + 0.5) * spacing - width / 2);
+    const top = deckRow - (spacing < 12 ? 10 : 13);
     const pixels = [];
+    for (let y = deckRow - 1; y >= top; y--) pixels.push([left, y, 0x492a4c]);
+    pixels.push([left, top - 1, steel.G]);
+    const mark = correct ? ["...#", "#.#.", ".#.."] : ["#.#", ".#.", "#.#"];
+    for (let x = 1; x <= width; x++) {
+      for (let y = 0; y < 6; y++) {
+        if (x === width && (y === 2 || y === 3)) continue;
+        const symbol = mark[y - 1]?.[x - Math.floor(width / 3)] === "#";
+        const color = symbol ? 0xfff7d9 : y === 0 ? highlight : y >= 4 || x === 1 ? shade : cloth;
+        pixels.push([left + x, top + y, color]);
+      }
+    }
+    return pixels;
+  };
 
-    const column = (x, crown) => {
-      const top = surface(x);
-      for (let y = top; y < waterRow; y++) {
-        const depth = y - top;
-        if (y > crown) continue;
+  // Two answers share one arch. Round the boundaries once so adjacent sections meet.
+  const sectionPixels = (index) => {
+    const from = Math.round(bridgeStart + index * spacing);
+    const to = Math.round(bridgeStart + (index + 1) * spacing);
+    const center = bridgeStart + (index - (index % 2) + 1) * spacing;
+    const pier = clamp(Math.round(spacing * 0.27), 3, 8);
+    const radius = spacing - pier / 2;
+    const archHeight = Math.min(radius, waterRow - deckRow - 10);
+    const pixels = [];
+    for (let x = from; x < to; x++) {
+      const t = Math.abs(x + 0.5 - center) / radius;
+      const bottom = t >= 1 ? waterRow : deckRow + 6 + Math.round(archHeight * (1 - Math.sqrt(1 - t * t)));
+      for (let y = deckRow; y < bottom; y++) {
+        const depth = y - deckRow;
         let color = masonry(x, y);
         if (depth === 0) color = stone[4];
         else if (depth === 1) color = stone[3];
         else if (depth === 2) color = stone[0];
-        else if (crown - y < 2) color = stone[(x + y) % 3 ? 3 : 1]; // Arch stones
-        else if (x === to - 1) color = stone[1];
-        if (depth > 2 && y > waterRow - 6 && random(x >> 1, y) < 0.4) color = leaves[1];
-        pixels.push([x, y, color, (waterRow - (y - (y % 4))) * 1.2 + ((x - from) / spacing) * 26 + random(x >> 3, y >> 2) * 8]);
+        else if (y === bottom - 1) color = stone[0];
+        else if (y === bottom - 2) color = stone[4];
+        else if (y >= waterRow - 4) color = stone[1];
+        const order = (waterRow - (y - (y % 4))) * 1.2 + ((x - from) / spacing) * 26 + random(x >> 3, y >> 2) * 8;
+        pixels.push([x, y, color, order]);
       }
-    };
-    for (let x = Math.ceil(from); x < to; x++) {
-      const across = (x - middle) / half;
-      if (Math.abs(across) >= 1) {
-        column(x, Infinity);
-        continue;
-      }
-      const slope = (surface(x - 5) + surface(x) + surface(x + 5)) / 3;
-      column(x, Math.max(surface(x) + 5, Math.round(slope + 7 + (1 - Math.sqrt(1 - across * across)) * half)));
     }
-    if (index === steps - 1) for (let x = Math.ceil(to); x < castleLeft + 1; x++) column(x, Infinity);
     pixels.sort((a, b) => a[3] - b[3]);
-
-    const map = marks[index] ? flagMap : brokenMap;
-    const left = Math.round(middle);
-    // The tip of the flag should clear even an ascending octave.
-    const tip = spacing < 12 ? 3 : 6;
-    const top = Math.min(surface(left) - map.length, surface(left + tip) - 5);
-    map.forEach((row, y) => [...row].forEach((color, x) => {
-      if (color !== "." && x <= tip) pixels.push([left + x, top + y, markColors[color]]);
-    }));
-    for (let y = top + map.length; y < surface(left); y++) pixels.push([left, y, markColors.w]);
-    return pixels;
+    return pixels.concat(flagPixels(index));
   };
 
   // Candles are lit window by window once the knight arrives.
@@ -716,7 +700,7 @@ const scene = (() => {
     const ordered = [...windows].sort((a, b) => random(...a) - random(...b));
     return ordered.flatMap(([left, top, width, height]) => (
       Array.from({ length: width * height }, (_, i) => [left + (i % width), top + Math.floor(i / width), candle])
-    )).filter(([x, y]) => x < columns && art[y * columns + x] === glass);
+    )).concat(towerLights).filter(([x, y]) => x < columns && art[y * columns + x] === glass);
   };
 
   const buildUpTo = (count) => {
@@ -725,22 +709,22 @@ const scene = (() => {
   const finishBuilding = () => {
     if (!building) return;
     buildUpTo(building.pixels.length);
-    if (building.arch) built++;
+    if (building.section) built++;
     building = undefined;
   };
   const drawBridge = () => {
     layers.bridge.clearRect(0, 0, columns, rows);
-    for (let i = 0; i < built; i++) archPixels(i).forEach(drawBuilt);
+    for (let i = 0; i < built; i++) sectionPixels(i).forEach(drawBuilt);
     if (arrived) windowPixels().forEach(drawBuilt);
   };
 
   // ---------- Knight and water ----------
 
   const columnAt = (position) => {
-    const gate = castleLeft + 18;
-    if (position < 1) return lerp(stops[0] - 7, stops[1], position);
-    if (position >= steps) return lerp(stops[steps], gate, position - steps);
-    return stops[0] + spacing * position;
+    // Leave enough room on the built section for both of the knight's feet.
+    const start = bridgeStart - 9;
+    if (position >= steps) return lerp(castleLeft - 9, castleLeft + 18, position - steps);
+    return start + spacing * position;
   };
 
   const sprite = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
@@ -778,7 +762,7 @@ const scene = (() => {
 
     const x = columnAt(place);
     const left = Math.round(x - 16) - capeRoom;
-    const feet = Math.round(footing(x)) + 1;
+    const feet = deckRow + 1;
     const ctx = layers.actors;
     ctx.globalAlpha = 0.45;
     for (let i = 0; i < knightHeight; i++) {
@@ -831,31 +815,97 @@ const scene = (() => {
     ctx.globalAlpha = 1;
     drawRipples(now);
     drawKnight(now / 1000, Boolean(walk?.start) && !calm.matches);
+    for (const [x, y, phase] of sparkles) {
+      const shine = calm.matches ? 1 : Math.sin(now / 370 + phase);
+      ctx.fillStyle = css(shine > 0 ? steel.Y : steel.G);
+      const arm = shine > 0.45 ? 1 : 0;
+      ctx.fillRect(x - arm, y, 1 + 2 * arm, 1);
+      ctx.fillRect(x, y - 2 * arm, 1, 1 + 4 * arm);
+    }
   };
 
   // ---------- Banner ----------
 
-  // Both fonts are drawn on a pixel grid. At these sizes one font pixel is one art pixel.
+  // The title and score use the same pixel lettering.
+  const grand = { font: '57px "Jacquard 24"', leading: 40, ascent: 35, descent: 8 };
   const large = { font: '43px "Jacquard 24"', leading: 30, ascent: 26, descent: 6 };
   const medium = { font: '34px "Jacquard 24"', leading: 24, ascent: 21, descent: 5 };
+  const compactScore = { font: '28px "Jacquard 24"', leading: 20, ascent: 17, descent: 5 };
   const small = { font: '21px "Jacquard 12"', leading: 15, ascent: 13, descent: 4 };
 
+  const drawResultFrame = (ctx, center, top, height, compact) => {
+    const perfect = banner.score === steps;
+    const size = compact ? 10 : 13;
+    const bottom = top + height;
+    const half = Math.min(center - 5, compact ? 59 : 94);
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = `700 ${size}px Grenze, Georgia, serif`;
+    ctx.lineJoin = "round";
+    ctx.lineWidth = compact ? 1.5 : 1.75;
+    ctx.strokeStyle = "#311d50";
+    const label = (text, y, color, width) => {
+      ctx.fillStyle = color;
+      ctx.strokeText(text, center, y, width);
+      ctx.fillText(text, center, y, width);
+    };
+    label("Journey Complete", top - (compact ? 4 : 6), "#fff1cf", half * 2 - 12);
+    label(`${banner.accuracy}% Accuracy · ${banner.time}`, bottom + size + 2, "#fff8dc", half * 2);
+
+    // A gold rule on each side of the heading, tipped with a faceted diamond.
+    const inset = Math.min(half - 3, Math.ceil(ctx.measureText("Journey Complete").width / 2) + 5);
+    const mid = top - Math.round(size / 2) - (compact ? 3 : 5);
+    for (const side of [-1, 1]) {
+      const x = center + side * half;
+      ctx.fillStyle = "#633860";
+      ctx.fillRect(x, mid, -side * (half - inset), 2);
+      ctx.fillStyle = "#fac16e";
+      ctx.fillRect(x, mid, -side * (half - inset), 1);
+      for (let i = -2; i <= 2; i++) {
+        const r = 2 - Math.abs(i);
+        ctx.fillStyle = i <= 0 ? "#ffeb9c" : "#e78a50";
+        ctx.fillRect(x - r, mid + i, r * 2 + 1, 1);
+      }
+      if (perfect) sparkles.push([x - side * 4, top + 6, side], [x, bottom - 4, side * 3]);
+    }
+    if (perfect) {
+      const crown = ["......Y......", "Y....YGY....Y", "GY..YGGGY..YG", "GGYYGGGGGYYGG", ".GGGGGbGGGGG.", ".gGGGGGGGGGg.", ".YYYYYYYYYYY."];
+      const x = center - 6;
+      const y = top - size - (compact ? 12 : 15);
+      crown.forEach((row, dy) => [...row].forEach((c, dx) => {
+        if (c === ".") return;
+        ctx.fillStyle = css(steel[c]);
+        ctx.fillRect(x + dx, y + dy, 1, 1);
+      }));
+    }
+    ctx.restore();
+  };
+
   const drawBanner = () => {
-    if (!bannerLines) return;
+    sparkles = [];
+    if (!banner) return;
+    const result = banner !== "title";
+    const bannerLines = result ? [`${banner.score} of ${steps}`] : ["Hearo's", "Journey"];
     const plan = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-    const highest = Math.min(...heights.map((height) => height - 14), startRow - knightHeight - 4);
-    const options = [
+    const skyRoom = sunY - sunRadius - 2;
+    const compact = skyRoom < 74 || castleLeft < 165;
+    const crownRoom = banner.score === steps ? 10 : 0;
+    const padding = compact ? 14 : 19;
+    const highest = result ? Math.max(17, skyRoom - padding * 2 - crownRoom) : deckRow - knightHeight - 4;
+    const styles = result ? [[grand, 1], [large, 1], [medium, 1], [compactScore, 1], [small, 1]] : [
       [large, 2, true], [large, 1, true], [large, 1, false],
       [medium, 1, false], [small, 1, true], [small, 1, false],
-    ].map(([type, zoom, joined]) => {
+    ];
+    const room = castleLeft - 5;
+    const maxWidth = result ? room - 10 : room;
+    const options = styles.map(([type, zoom, joined]) => {
       const lines = joined ? [bannerLines.join(" ")] : bannerLines;
       plan.font = type.font;
       const width = Math.ceil(Math.max(...lines.map((line) => plan.measureText(line).width))) + 2;
       const height = type.ascent + type.descent + type.leading * (lines.length - 1);
-      const room = castleLeft - 5;
-      return { type, zoom, lines, width, height, room };
+      return { type, zoom, lines, width, height };
     });
-    const { type, zoom, lines, width, height, room } = options.find((o) => o.width * o.zoom <= o.room && o.height * o.zoom <= highest) ?? options.at(-1);
+    const { type, zoom, lines, width, height } = options.find((o) => o.width * o.zoom <= maxWidth && o.height * o.zoom <= highest) ?? options.at(-1);
 
     plan.canvas.width = width;
     plan.canvas.height = height;
@@ -867,9 +917,15 @@ const scene = (() => {
     const filled = (x, y) => x >= 0 && y >= 0 && x < width && y < height && data[(y * width + x) * 4 + 3] > 127;
 
     const ctx = layers.banner;
-    ctx.clearRect(0, 0, columns, rows);
     const left = Math.max(1, Math.round((room - width * zoom) / 2));
-    const top = Math.round(clamp((highest - height * zoom) * 0.42, 2, 60));
+    const top = result ? padding + crownRoom + Math.max(0, Math.round((highest - height) / 2)) :
+      Math.round(clamp((highest - height * zoom) * 0.42, 2, 60));
+    // Use a sharper backing canvas for the small labels. Keep the score on the art grid.
+    const scale = result ? Math.min(4, Math.round(cell * devicePixelRatio)) : 1;
+    ctx.canvas.width = columns * scale;
+    ctx.canvas.height = (top + height * zoom + padding + 3) * scale;
+    ctx.scale(scale, scale);
+    if (result) drawResultFrame(ctx, Math.round(room / 2), top, height, compact);
     // Drawn twice: a dark edge and shadow first, then the letters.
     for (const letters of [false, true]) {
       for (let y = 0; y < height; y++) {
@@ -937,13 +993,10 @@ const scene = (() => {
     rows = Math.ceil(height / cell);
     const stageRows = Math.floor(stage / cell);
     waterRow = stageRows - clamp(Math.round(stageRows * 0.17), 12, 34);
-    startRow = waterRow - clamp(Math.round(stageRows * 0.14), 18, 28);
+    deckRow = waterRow - clamp(Math.round(stageRows * 0.19), 23, 40);
     castleLeft = Math.round(columns - clamp(columns * 0.35, 66, 142));
-    const first = Math.round(clamp(columns * 0.08, 20, 38)) + 7;
-    const last = castleLeft - 9;
-    spacing = (last - first) / steps;
-    gateRow = startRow - Math.round(6 * maxRise());
-    stops = Array.from({ length: steps + 1 }, (_, i) => first + spacing * i);
+    bridgeStart = Math.round(clamp(columns * 0.08, 20, 38)) + 9;
+    spacing = (castleLeft - bridgeStart) / steps;
 
     for (const { canvas } of Object.values(layers)) {
       canvas.width = columns;
@@ -951,7 +1004,6 @@ const scene = (() => {
       canvas.style.width = `${columns * cell}px`;
     }
     finishBuilding();
-    measureRoad();
     drawBackdrop();
     drawBridge();
     drawBanner();
@@ -966,17 +1018,17 @@ const scene = (() => {
 
   return {
     // Resolves when the last bridge is gone and the knight is back at the start.
-    async begin(semitones) {
+    async begin() {
       playStart = 0;
       fade("banner", 0);
+      banner = null;
+      sparkles = [];
       if (built) await Promise.all([fade("bridge", 0), fade("actors", 0)]);
-      road = semitones;
       marks = [];
       built = 0;
       building = walk = undefined;
       place = 0;
       arrived = false;
-      measureRoad();
       drawBridge();
       fade("bridge", 1);
       fade("actors", 1);
@@ -985,7 +1037,7 @@ const scene = (() => {
     buildStep(correct) {
       finishBuilding();
       marks.push(correct);
-      building = { pixels: archPixels(built), done: 0, duration: 900, arch: true };
+      building = { pixels: sectionPixels(built), done: 0, duration: 900, section: true };
       wake();
     },
     walkTo(position) {
@@ -1001,8 +1053,8 @@ const scene = (() => {
     soundStopped() {
       playStart = 0;
     },
-    showBanner(...lines) {
-      bannerLines = lines;
+    showResult(score, accuracy, time) {
+      banner = { score, accuracy, time };
       drawBanner();
       fade("banner", 1);
     },
@@ -1012,7 +1064,11 @@ const scene = (() => {
       resize.observe(holder);
       resize.observe(shore);
       await Promise.allSettled([large, small].map(({ font }) => document.fonts.load(font)));
-      if (!road.length) this.showBanner("Hearo's", "Journey");
+      if (banner === undefined) {
+        banner = "title";
+        drawBanner();
+        fade("banner", 1);
+      }
     },
   };
 })();

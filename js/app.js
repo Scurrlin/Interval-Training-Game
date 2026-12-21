@@ -75,44 +75,18 @@ const playSound = async ({ url, loudness }) => {
 
 // ---------- Game ----------
 
-const semitones = ({ interval }) => intervals.indexOf(interval) + 1;
-
-const drawIntervals = () => Array.from({ length: questionCount }, () => ({
-  interval: intervals[Math.floor(Math.random() * intervals.length)],
-}));
-
-// Picks which intervals go up and which go down, so the road stays in view and ends uphill at the castle.
-// Tries every combination of the ten directions, with some chance mixed in so the roads vary.
-const chooseDirections = (questions) => {
-  let best;
-  for (let combination = 0; combination < 2 ** questionCount; combination++) {
-    let height = 0, highest = 0, lowest = 0;
-    const road = questions.map((question, i) => {
-      const change = combination & (1 << i) ? semitones(question) : -semitones(question);
-      height += change;
-      highest = Math.max(highest, height);
-      lowest = Math.min(lowest, height);
-      return change;
-    });
-    const cost = Math.abs(height - 6) * 2 + highest - lowest * 2 + Math.random() * 12;
-    if (!best || cost < best.cost) best = { cost, road };
-  }
-  return best.road;
-};
-
-const newQuestions = () => {
-  const questions = drawIntervals();
-  return chooseDirections(questions).map((change, i) => {
-    const { interval } = questions[i];
-    const direction = change > 0 ? "Up" : "Down";
-    return {
-      interval,
-      change,
-      url: `Intervals/${interval.path}${direction}.mp3`,
-      loudness: interval[direction.toLowerCase()],
-    };
-  });
-};
+// Either direction is available for every interval, independent of the scenery.
+const newQuestions = () => Array.from({ length: questionCount }, () => {
+  const index = Math.floor(Math.random() * intervals.length);
+  const interval = intervals[index];
+  const up = Math.random() < 0.5;
+  return {
+    interval,
+    change: (index + 1) * (up ? 1 : -1),
+    url: `Intervals/${interval.path}${up ? "Up" : "Down"}.mp3`,
+    loudness: up ? interval.up : interval.down,
+  };
+});
 
 const startGame = async () => {
   if (!audio) {
@@ -129,7 +103,7 @@ const startGame = async () => {
   element("startArea").hidden = true;
   element("questionArea").hidden = false;
   resetAnswers();
-  await scene.begin(questions.map(({ change }) => change));
+  await scene.begin();
   showQuestion();
 };
 
@@ -202,15 +176,19 @@ const finishGame = () => {
   const seconds = Math.floor(answerTime / 1000);
   const newBest = saveBest(seconds);
   scene.walkTo(questionCount + 1);
-  scene.showBanner(`${correctAnswers} of ${questionCount}`);
-  // The score is written in the sky, so only screen readers need it here.
-  element("message").innerHTML = `<span class="visually-hidden">${correctAnswers} of ${questionCount} correct. </span>Finished in ${seconds} seconds.${newBest ? " New high score!" : ""}`;
+  const accuracy = Math.round(correctAnswers / questionCount * 100);
+  scene.showResult(correctAnswers, accuracy, formatTime(seconds));
+
+  // Announce the result drawn in the sky to screen readers too.
+  const summary = document.createElement("span");
+  summary.className = "visually-hidden";
+  summary.textContent = `Journey complete. ${correctAnswers} of ${questionCount} correct. ${accuracy}% accuracy in ${seconds} seconds. `;
+  element("message").replaceChildren(summary, newBest ? "New high score!" : bestText());
   element("questionArea").hidden = true;
   element("startArea").hidden = false;
   element("startButton").textContent = "Play Again";
   element("startButton").focus();
-  showBest();
-  element("best").hidden = newBest;
+  element("best").hidden = true;
 };
 
 // ---------- High score ----------
@@ -226,23 +204,26 @@ const saveBest = (seconds) => {
   return newBest;
 };
 
-const showBest = () => {
-  const score = localStorage.getItem("score");
-  element("best").textContent = score ? `Your best: ${score} out of ${questionCount} in ${localStorage.getItem("time")} seconds` : "";
+const formatTime = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+const bestText = () => {
+  const score = Number(localStorage.getItem("score"));
+  const time = Number(localStorage.getItem("time"));
+  return score ? `Your best: ${score} out of ${questionCount} in ${formatTime(time)}` : "";
 };
 
 // ---------- Setup ----------
 
-for (const interval of intervals) {
+for (const [index, interval] of intervals.entries()) {
   const button = document.createElement("button");
   button.textContent = interval.name;
-  button.style.setProperty("--semitones", semitones({ interval }));
+  button.style.setProperty("--semitones", index + 1);
   button.addEventListener("click", () => answer(interval));
   element("answers").append(button);
 }
 element("startButton").addEventListener("click", startGame);
 element("replayButton").addEventListener("click", playQuestion);
 element("nextButton").addEventListener("click", nextStep);
-showBest();
+element("best").textContent = bestText();
 scene.open();
 

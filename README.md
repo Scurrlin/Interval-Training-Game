@@ -6,7 +6,7 @@ An [ear training game](https://hearos-journey.onrender.com/) for anyone looking 
 ## How to Play
 Once you click "Begin the Journey", the first interval will play twice. If you need to hear the interval again, simply press the "Replay Interval" button. When you know the answer, tap it. The game shows whether you were right, and you can replay the interval before moving on to the next step.
 
-Each interval builds an arch of the bridge between the knight and the castle. Rising intervals lead up the stairs and falling intervals lead down. A gold flag marks a right answer and a broken flag marks a wrong one. The marks under each answer count its semitones.
+Each answer builds half an arch of the bridge between the knight and the castle. A blue flag with a check marks a right answer and a red flag with a cross marks a wrong one. The marks under each answer count its semitones. After you answer, the game tells you how far the notes moved up or down.
 
 The following intervals are potential answers:
 
