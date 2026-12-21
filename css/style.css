@@ -37,7 +37,7 @@ main {
 
 /* ---------- Scene ---------- */
 
-/* The picture fills the page. The panel floats on the lake, and #shore is the space above it. */
+/* The picture fills the page. The panel floats on the lake just below the bridge. */
 #scene {
     position: absolute;
     inset: 0;
@@ -52,7 +52,7 @@ main {
 }
 
 #shore {
-    flex: 1 0 222px;
+    flex: 1 0 164px;
 }
 
 /* ---------- Panel ---------- */
@@ -64,7 +64,8 @@ main {
     box-sizing: border-box;
     width: 100%;
     max-width: 940px;
-    margin: 0 auto;
+    /* Let the controls use some of the open water below the bridge. */
+    margin: -28px auto 0;
     padding: 0 max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     text-align: center;
 }
@@ -170,7 +171,8 @@ button:focus-visible {
 
 #actions {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: min(100%, 200px);
+    justify-content: center;
     gap: 8px;
     margin-top: 12px;
 }
@@ -217,12 +219,24 @@ button:focus-visible {
     }
 }
 
+#panel:has(#questionArea[hidden]) #message,
+#startArea {
+    position: relative;
+    top: 28px;
+}
+
 /* The extra two rows of answers leave room to center the introduction on the lake. */
 @media (max-width: 699px) {
     #panel:has(#questionArea[hidden]) #message,
     #startArea {
-        position: relative;
-        top: 48px;
+        top: 76px;
+    }
+}
+
+@media (max-width: 359px) {
+    #answers button::after {
+        width: calc(var(--semitones) * 6px);
+        background: repeating-linear-gradient(90deg, transparent 0 1px, currentColor 1px 5px, transparent 5px 6px);
     }
 }
 
@@ -241,8 +255,63 @@ button:focus-visible {
     }
 
     #actions {
-        grid-template-columns: repeat(2, 200px);
-        justify-content: center;
         margin-top: 16px;
+    }
+}
+
+@media (max-height: 600px) {
+    #answers,
+    #actions {
+        gap: 4px;
+    }
+
+    #actions {
+        margin-top: 8px;
+    }
+
+    #answers button,
+    #actions button {
+        min-height: 44px;
+    }
+}
+
+/* The knight's sprite doubles as the illustration when the game doesn't fit. */
+#shortScreen {
+    display: none;
+}
+
+@media (max-height: 499px) {
+    #scene,
+    #shore,
+    #panel {
+        display: none;
+    }
+
+    #shortScreen {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4vw;
+        padding: 12px;
+        background: linear-gradient(#524a98, var(--water) 85%);
+        text-wrap: balance;
+    }
+
+    #knight {
+        width: min(26vw, 38vh, 136px);
+        image-rendering: pixelated;
+    }
+
+    #shortScreen p {
+        max-width: 18em;
+        margin: 0;
+    }
+
+    #shortScreen p:first-child {
+        font: clamp(28px, 8vw, 64px)/1 "Jacquard 24", Georgia, serif;
+        color: #ffdb93;
+        text-shadow: 0 3px var(--ink);
+        margin-bottom: 0.2em;
     }
 }

@@ -15,6 +15,7 @@ const intervals = [
 ];
 const questionCount = 10;
 const targetLoudness = -20;
+const shortScreen = matchMedia("(max-height: 499px)");
 
 const element = (id) => document.getElementById(id);
 
@@ -130,6 +131,7 @@ const showQuestion = () => {
 };
 
 const playQuestion = async () => {
+  if (shortScreen.matches) return;
   const index = questionIndex;
   try {
     if (!await playSound(questions[index])) return;
@@ -145,6 +147,24 @@ const playQuestion = async () => {
   }
   if (questions[index + 1]) load(questions[index + 1].url).catch(() => {});
 };
+
+// Keep the same question and exclude time spent on the rotate prompt from the score.
+shortScreen.addEventListener("change", () => {
+  if (element("questionArea").hidden) return;
+  const unanswered = element("nextButton").disabled;
+  if (shortScreen.matches) {
+    stopSound();
+    if (unanswered && questionStart) {
+      answerTime += performance.now() - questionStart;
+      resetAnswers();
+    }
+  } else if (unanswered) {
+    element("replayButton").focus();
+    playQuestion();
+  } else {
+    element("nextButton").focus();
+  }
+});
 
 const answer = (choice) => {
   const { interval, change } = questions[questionIndex];
