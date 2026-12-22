@@ -25,7 +25,6 @@ const scene = (() => {
   // ---------- State ----------
 
   const steps = 10;
-  const noteTimes = [0, 1.5, 6, 7.5]; // Seconds into every recording: two notes, played twice.
   const rippleSeconds = 2;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -51,6 +50,7 @@ const scene = (() => {
   let banner; // Set to "title" once fonts load, null during play, then the round's results
   let sparkles = [];
   let playStart = 0;
+  let noteTimes;
   let frameId = 0;
   let idleId = 0;
 
@@ -109,9 +109,10 @@ const scene = (() => {
     for (let y = top; y < top + height; y++) for (let x = left; x < left + width; x++) paint(x, y, color);
   };
 
+  const brickX = (x, row) => x + (row % 2) * 8;
   const masonry = (x, y) => {
     const row = Math.floor(y / 8);
-    const shifted = x + (row % 2) * 8;
+    const shifted = brickX(x, row);
     const joint = shifted % 16;
     if (y % 8 === 7 || joint === 15) return stone[1];
     const tone = random(Math.floor(shifted / 16), row);
@@ -639,12 +640,27 @@ const scene = (() => {
     const center = index % 2 ? from : to;
     const pier = halfPier();
     const radius = to - from - pier;
-    // Use one height across the bridge, even when a half-arch rounds a pixel wider.
-    const archHeight = Math.min(Math.round(spacing) - pier, waterRow - deckRow - 30);
-    const springLine = deckRow + 12 + archHeight;
+    // Start every arch at the top of the same brick row, even when the spans round differently.
+    const crown = deckRow + 12;
+    const rise = Math.min(spacing - pier, waterRow - crown - 18);
+    const brickTop = deckRow + coping.length;
+    const capRow = Math.round((crown + rise - brickTop) / 8);
+    const springLine = brickTop + capRow * 8;
+    const archHeight = springLine - crown;
     const band = Math.min(pier, 6);
     const wedges = 2 * Math.max(2, Math.round((spacing - pier) / 8)) + 1;
     const pixels = [];
+    const addPixel = (x, y, color) => {
+      const order = (waterRow - (y - (y % 8))) * 0.6 + ((x - from) / spacing) * 26 + random(x >> 4, y >> 3) * 8;
+      pixels.push([x, y, color, order]);
+    };
+    // Continue the first cap back to the mortar joint in the bank.
+    if (index === 0) {
+      const left = from - brickX(from, capRow) % 16;
+      for (let x = left; x < from; x++) {
+        pierCap.forEach((color, i) => addPixel(x, springLine + i, color));
+      }
+    }
     for (let x = from; x < to; x++) {
       const dx = Math.abs(x + 0.5 - center);
       const t = dx / radius;
@@ -656,7 +672,7 @@ const scene = (() => {
         let color = bridgeStone(x, y);
         if (y >= springLine) {
           color = pierCap[y - springLine] ?? color;
-        } else if (y >= deckRow + coping.length) {
+        } else if (y >= brickTop) {
           // Trace both edges of the ring so even shallow arches keep a narrow stone facing.
           const dy = springLine - y - 0.5;
           const outer = Math.hypot(dx / (radius + band), dy / (archHeight + band));
@@ -670,8 +686,7 @@ const scene = (() => {
             else color = rim < 2 ? stone[3] : stone[4];
           }
         }
-        const order = (waterRow - (y - (y % 8))) * 0.6 + ((x - from) / spacing) * 26 + random(x >> 4, y >> 3) * 8;
-        pixels.push([x, y, color, order]);
+        addPixel(x, y, color);
       }
     }
     pixels.sort((a, b) => a[3] - b[3]);
@@ -901,7 +916,18 @@ const scene = (() => {
     plan.canvas.height = height;
     plan.font = type.font;
     lines.forEach((line, i) => {
-      plan.fillText(line, Math.round((width - plan.measureText(line).width) / 2), type.ascent + i * type.leading);
+      const x = Math.round((width - plan.measureText(line).width) / 2);
+      plan.fillText(line, x, type.ascent + i * type.leading);
+      if (result) {
+        // Trim the two hooks on Jacquard's lowercase o back to the width of its zero.
+        const o = plan.measureText("o");
+        const hook = Math.max(0, Math.round((o.width - plan.measureText("0").width) / 2));
+        const start = x + plan.measureText(`${banner.score} `).width;
+        const left = Math.round(start - o.actualBoundingBoxLeft);
+        const right = Math.round(start + o.actualBoundingBoxRight);
+        plan.clearRect(left, 0, hook, height);
+        plan.clearRect(right - hook, 0, hook, height);
+      }
     });
     const { data } = plan.getImageData(0, 0, width, height);
     const filled = (x, y) => data[(y * width + x) * 4 + 3] > 127;
@@ -1077,8 +1103,9 @@ const scene = (() => {
       walk = { from: place, to: position, duration: position > steps ? 1500 : 1200 };
       wake();
     },
-    soundStarted() {
+    soundStarted(times) {
       if (calm.matches) return;
+      noteTimes = times;
       playStart = performance.now();
       wake();
     },

@@ -16,6 +16,8 @@ const intervals = [
 const lowestNote = 36; // C2
 const highestNote = 84; // C6
 const noteLength = 1.5;
+// Two notes, one beat of silence, then the same two notes again.
+const noteTimes = [0, 1, 3, 4].map((beat) => beat * noteLength);
 const questionCount = 10;
 const castleGoal = 6;
 const targetLoudness = -20;
@@ -105,14 +107,11 @@ const playSound = async ({ notes }) => {
   const volume = audio.createGain();
   volume.connect(audio.destination);
   const start = audio.currentTime;
-  const sources = [];
-  // Match the four ripples in scene.js.
-  for (const repeat of [0, 6]) {
-    notes.forEach((note, i) => {
-      sources.push(playNote(note, buffers[i], start + repeat + i * noteLength, volume));
-    });
-  }
-  scene.soundStarted();
+  const sources = noteTimes.map((time, i) => {
+    const index = i % notes.length;
+    return playNote(notes[index], buffers[index], start + time, volume);
+  });
+  scene.soundStarted(noteTimes);
   playing = { sources, volume };
   return true;
 };
@@ -242,7 +241,7 @@ const finishGame = () => {
   const seconds = Math.floor(answerTime / 1000);
   const newBest = saveBest(seconds);
   const entered = canEnterCastle();
-  const heading = !entered ? "Gate Closed" : correctAnswers === questionCount ? "Perfect Journey" : "Journey Complete";
+  const heading = !entered ? "Gate Closed" : correctAnswers === questionCount ? "Perfect Score" : "Journey Complete";
   const accuracy = Math.round(correctAnswers / questionCount * 100);
   scene.walkTo(entered ? questionCount + 1 : questionCount);
   scene.showResult({ heading, score: correctAnswers, accuracy, time: formatTime(seconds) });
