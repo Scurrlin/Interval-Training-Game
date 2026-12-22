@@ -21,6 +21,9 @@ Get at least 6 of the 10 intervals right to enter the castle and light its windo
 
 Your high score is determined by both your interval recognition accuracy and the speed at which you complete the 10 questions. The clock only runs while you are answering, and your best score is saved in your browser.
 
+## How the intervals are made
+The game uses the Web Audio API to mix and match notes from 24 piano recordings. That gives you 1,020 possible note pairs from C2 to C6, counting both directions. The recordings cover 47 of the 49 pitches. For the two missing notes, C♯2 and E♭5, the game lowers D2 and E5 by one semitone. Every other note plays at its recorded pitch.
+
 ## Technologies Used
 * HTML
 * CSS

@@ -100,22 +100,12 @@ const drawCastle = ({
   turret(end, level(0.29), 16, Math.round(height * 0.16));
   if (height > 164) turret(tower - 36, level(0.54), 10, Math.round(height * 0.21));
 
-  // The keep and its blue pennant.
+  // The keep.
   const peak = deckRow - height + 16;
   const roofHeight = Math.round(height * 0.21);
   const eaves = peak + roofHeight;
   facade(tower - 24, eaves, 50);
   roof(tower, eaves, 30, roofHeight);
-  for (let i = 0; i < 32; i++) {
-    const x = tower + 1 + i;
-    const y = peak - 14 + Math.round(Math.sin(i * 0.2) * 2);
-    const length = 10 - Math.max(0, Math.round((i - 19) / 2));
-    block(x, y, 1, length, i > 8 && i < 13 ? steel.b : steel.B);
-    block(x, y, 1, i > 18 ? 2 : 1, steel.C);
-    paint(x, y + length - 1, steel.b);
-    const radius = 2 - Math.abs(i - 5);
-    if (radius >= 0) block(x, peak - 8 - radius, 1, radius * 2 + 1, steel.Y);
-  }
 
   // Paired lancets under a diamond. Record the light from sill to apex.
   cornice(tower - 24, eaves, 50);

@@ -121,6 +121,7 @@ const scene = (() => {
 
   // The same coping stones and shadow run across both landings and all five arches.
   const coping = [stone[4], stone[3], stone[3], stone[2], stone[1], stone[0]];
+  const pierCap = [stone[4], stone[3], stone[2], stone[0]];
   const halfPier = () => clamp(Math.round(spacing * 0.2), 4, 12);
   const bridgeStone = (x, y) => {
     if (y === waterRow - 1) return stone[0];
@@ -390,30 +391,35 @@ const scene = (() => {
     }
   };
 
-  const drawBank = () => {
-    const edge = bridgeStart;
-    // Overhanging cherry boughs frame the knight without obscuring his silhouette.
+  const drawCherryTree = () => {
     const crown = deckRow - 126;
-    const branch = (x, y, endX, endY, thick, bend) => {
+    const branch = (x, y, endX, endY, thick, bend, tip = thick / 4) => {
       for (let py = y; py >= endY; py--) {
         const t = (y - py) / (y - endY);
-        const w = Math.round(thick * (1 - t * 0.75));
-        const left = Math.round(lerp(x, endX, t) + Math.sin(t * Math.PI) * bend - w / 2);
+        const center = lerp(x, endX, t) + Math.sin(t * Math.PI) * bend;
+        const half = lerp(thick, tip, t) / 2;
+        const left = Math.round(center - half);
+        const w = Math.round(center + half) - left;
         const rim = Math.round(w * (0.12 + noise(x, py * 0.1) * 0.25));
         block(left, py, w, 1, 0x301d45);
         block(left + w - rim, py, rim, 1, 0x5b2c56);
         if (rim > 2) paint(left + w - 1, py, 0x964772);
       }
     };
-    if (edge > 60 && deckRow - extraSky > 168) {
-      branch(-5, deckRow, 15, crown + 55, 30, 8);
-      branch(14, crown + 62, -3, crown + 14, 14, -5);
-      branch(14, crown + 62, 57, crown + 12, 16, -4);
-      branch(41, crown + 27, 76, crown + 6, 9, 2);
-      branch(23, crown + 45, 28, crown, 9, 5);
-      branch(47, crown + 22, 66, crown - 10, 8, 4);
-      drawBlossoms(crown);
-    }
+    // Both boughs grow from the same fork. Match the trunk to the main limb there.
+    const fork = crown + 66;
+    branch(15, fork, -3, crown + 14, 14, -7);
+    branch(41, crown + 27, 76, crown + 6, 9, 2);
+    branch(23, crown + 45, 28, crown, 9, 5);
+    branch(47, crown + 22, 66, crown - 10, 8, 4);
+    branch(15, fork, 57, crown + 12, 16, -5);
+    branch(2, deckRow, 15, fork, 30, 4, 16);
+    drawBlossoms(crown);
+  };
+
+  const drawBank = () => {
+    const edge = bridgeStart;
+    if (edge > 60 && deckRow - extraSky > 168) drawCherryTree();
     // Tuck the shrubs behind the coping and leave bare stone under the knight.
     for (let x = 0; x < edge - 42; x += 14) {
       const size = Math.min(26, edge - 34 - x);
@@ -582,13 +588,19 @@ const scene = (() => {
     ctx.fillRect(rx, ry, 1, 1);
   };
 
+  // Leave at least six pixels beyond the cloth for the knight's cape.
+  const flagWidth = () => spacing < 14 ? 10 : spacing < 24 ? 12 : 18;
+  const flagLeft = (index) => {
+    const inset = Math.min(4, spacing - flagWidth() - 8);
+    return Math.round(bridgeStart + index * spacing + inset);
+  };
+
   // A light check or cross sits in the center of each rectangular flag.
   const flagPixels = (index) => {
     const correct = marks[index];
     const [shade, cloth, highlight] = correct ? blueFlag : redFlag;
-    // Leave room for the next pole even on the narrowest bridge.
-    const width = spacing < 14 ? 10 : spacing < 24 ? 12 : 18;
-    const left = Math.round(bridgeStart + (index + 0.5) * spacing - width / 2);
+    const width = flagWidth();
+    const left = flagLeft(index);
     const top = deckRow - (spacing < 24 ? 20 : 26);
     const pixels = [];
     for (let y = deckRow - 1; y >= top; y--) {
@@ -617,23 +629,37 @@ const scene = (() => {
     const from = Math.round(bridgeStart + index * spacing);
     const to = Math.round(bridgeStart + (index + 1) * spacing);
     const center = index % 2 ? from : to;
-    const radius = to - from - halfPier();
-    const archHeight = Math.min(radius, waterRow - deckRow - 20);
+    const pier = halfPier();
+    const radius = to - from - pier;
+    // Use one height across the bridge, even when a half-arch rounds a pixel wider.
+    const archHeight = Math.min(Math.round(spacing) - pier, waterRow - deckRow - 30);
     const springLine = deckRow + 12 + archHeight;
+    const band = Math.min(pier, 6);
+    const wedges = 2 * Math.max(2, Math.round((spacing - pier) / 8)) + 1;
     const pixels = [];
     for (let x = from; x < to; x++) {
-      const t = Math.abs(x + 0.5 - center) / radius;
-      const bottom = t >= 1 ? waterRow : deckRow + 12 + Math.round(archHeight * (1 - Math.sqrt(1 - t * t)));
-      // Wedge-shaped facing stones follow the curve all the way to the pier.
-      for (let y = deckRow; y < bottom; y++) {
+      const dx = Math.abs(x + 0.5 - center);
+      const t = dx / radius;
+      const bottom = t >= 1 ? waterRow : springLine - Math.round(archHeight * Math.sqrt(1 - t * t));
+      // The cap projects two pixels past each side of the pillar.
+      const end = dx >= radius - 2 ? Math.max(bottom, springLine + pierCap.length) : bottom;
+      for (let y = deckRow; y < end; y++) {
+        if (y >= bottom && y < springLine) continue;
         let color = bridgeStone(x, y);
-        if (y >= deckRow + coping.length && y < springLine) {
-          const v = (springLine - y) / archHeight;
-          const rim = (Math.sqrt(t * t + v * v) - 1) * archHeight;
-          if (rim < 6) {
-            const angle = Math.atan2(t, v);
-            const joint = Math.abs(Math.cos(angle * 6)) < 0.11;
-            color = rim < 0.8 ? stone[0] : joint ? stone[1] : rim < 2 || rim > 5 ? stone[4] : stone[3];
+        if (y >= springLine) {
+          color = pierCap[y - springLine] ?? color;
+        } else if (y >= deckRow + coping.length) {
+          // Trace both edges of the ring so even shallow arches keep a narrow stone facing.
+          const dy = springLine - y - 0.5;
+          const outer = Math.hypot(dx / (radius + band), dy / (archHeight + band));
+          if (outer < 1) {
+            const v = dy / archHeight;
+            const inner = Math.hypot(t, v);
+            const rim = band * (inner - 1) / (inner - outer);
+            const joint = Math.abs(Math.cos(Math.atan2(t, v) * wedges)) < 0.18;
+            if (rim < 1 || joint) color = stone[0];
+            else if (rim > band - 1) color = stone[1];
+            else color = rim < 2 ? stone[3] : stone[4];
           }
         }
         const order = (waterRow - (y - (y % 8))) * 0.6 + ((x - from) / spacing) * 26 + random(x >> 4, y >> 3) * 8;
@@ -671,40 +697,47 @@ const scene = (() => {
 
   // ---------- Knight and water ----------
 
-  const columnAt = (position) => {
-    // Leave enough room on the built section for both of the knight's feet.
-    const start = bridgeStart - 18;
-    if (position >= steps) return lerp(castleLeft - 18, castleLeft + 36, position - steps);
-    return start + spacing * position;
+  const knightScale = 0.75;
+  const knightColumn = () => {
+    const start = bridgeStart - Math.round(18 * knightScale);
+    const lastStop = steps - 1;
+    if (place <= lastStop) return start + spacing * place;
+
+    // Stop just clear of the last flag, or walk to the center of the open gate.
+    const entering = (walk?.to ?? place) > steps;
+    const progress = (place - lastStop) / (entering ? 2 : 1);
+    const lastFlag = flagLeft(lastStop) + 2 + flagWidth();
+    const stop = Math.max(start + spacing * steps, lastFlag + Math.round(36 * knightScale));
+    return lerp(start + spacing * lastStop, entering ? castleLeft + 36 : stop, progress);
   };
 
   const drawKnight = (time, moving) => {
     knight.draw(time, moving, calm.matches);
     const sprite = knight.canvas;
-    const left = Math.round(columnAt(place)) - knight.anchor;
+    const width = Math.round(sprite.width * knightScale);
+    const height = Math.round(sprite.height * knightScale);
+    const left = Math.round(knightColumn()) - Math.round(knight.anchor * knightScale);
     const feet = deckRow + 2;
     const ctx = layers.actors;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sprite, left, feet - height, width, height);
+
+    // Reflect the scaled knight one rippled row at a time.
+    const stride = sprite.height / height;
     ctx.globalAlpha = 0.45;
-    for (let i = 0; i < sprite.height; i++) {
+    for (let i = 0; i < height; i++) {
       const depth = waterRow - feet + i;
-      ctx.drawImage(sprite, 0, sprite.height - 1 - i, sprite.width, 1,
-        left - ripple(depth), waterRow + depth, sprite.width, 1);
+      ctx.drawImage(sprite, 0, (height - 1 - i) * stride, sprite.width, stride,
+        left - ripple(depth), waterRow + depth, width, 1);
     }
     ctx.globalAlpha = 1;
-    ctx.drawImage(sprite, left, feet - sprite.height);
-    // The flags stand on the near edge of the bridge, in front of the knight's boots.
-    const x = Math.max(bridgeStart, left);
-    const width = Math.min(castleLeft, left + sprite.width) - x;
-    if (width > 0) {
-      ctx.drawImage(layers.bridge.canvas, x, deckRow - 28, width, 28, x, deckRow - 28, width, 28);
-    }
   };
 
   // One ripple spreads across the lake below the knight as each note is struck.
   const drawRipples = (now) => {
     if (!playStart) return;
     const elapsed = (now - playStart) / 1000;
-    const centerX = columnAt(place);
+    const centerX = knightColumn();
     const centerY = waterRow + 18;
     layers.actors.fillStyle = css(0xf5f4ec);
     for (const time of noteTimes) {
@@ -761,7 +794,6 @@ const scene = (() => {
   const small = { font: '42px "Jacquard 12"', leading: 30, ascent: 26, descent: 8 };
 
   const drawResultFrame = (ctx, center, top, height, compact, maxWidth) => {
-    const perfect = banner.score === steps;
     const size = compact ? 20 : 26;
     const bottom = top + height;
     const half = Math.min(Math.floor(maxWidth / 2) - 6, compact ? 118 : 188);
@@ -779,24 +811,12 @@ const scene = (() => {
     label(banner.heading, top - (compact ? 8 : 12), "#fff1cf", half * 2 - 24);
     label(`${banner.accuracy}% Accuracy · ${banner.time}`, bottom + size + 4, "#fff8dc", half * 2);
 
-    // A gold rule on each side of the heading, tipped with a faceted diamond.
-    const axis = Math.floor(center);
-    const inset = Math.min(half - 6, Math.ceil(ctx.measureText(banner.heading).width / 2) + 10);
-    const mid = top - Math.round(size / 2) - (compact ? 6 : 10);
-    for (const side of [-1, 1]) {
-      const x = axis + side * half;
-      ctx.fillStyle = "#633860";
-      ctx.fillRect(x, mid, -side * (half - inset), 4);
-      ctx.fillStyle = "#fac16e";
-      ctx.fillRect(x, mid, -side * (half - inset), 2);
-      for (let i = -4; i <= 4; i++) {
-        const r = 4 - Math.abs(i);
-        ctx.fillStyle = i <= 0 ? "#ffeb9c" : "#e78a50";
-        ctx.fillRect(x - r, mid + i, r * 2 + 1, 1);
+    if (banner.score === steps) {
+      const axis = Math.floor(center);
+      for (const side of [-1, 1]) {
+        const x = axis + side * half;
+        sparkles.push([x - side * 8, top + 12, side], [x, bottom - 8, side * 3]);
       }
-      if (perfect) sparkles.push([x - side * 8, top + 12, side], [x, bottom - 8, side * 3]);
-    }
-    if (perfect) {
       const crown = [
         "...............K...............",
         "..............KYK..............",

@@ -3,8 +3,8 @@ const knight = (() => {
   const canvas = document.getElementById("knight");
   const ctx = canvas.getContext("2d");
   const anchor = 40;
-  canvas.width = 70;
-  canvas.height = 99;
+  canvas.width = 74;
+  canvas.height = 107;
   ctx.imageSmoothingEnabled = false;
 
   const colors = {
@@ -27,168 +27,205 @@ const knight = (() => {
     return image;
   };
 
-  // The winged helm, breastplate and tabard move together.
+  const helm = frame([
+    ".....KKKKKKKKK....",
+    "...KKDMtLLHLttKK..",
+    "..KSDLttMELHLLtMK.",
+    ".KSSDEMMSEtHLtLLtK",
+    ".KtSDKDSSDLHMDtLEK",
+    "KKMLEDKSKSMtLDtLKK",
+    "KSDMLtDSKSDMLtEKKK",
+    "KMEDKcbbKSDMMKbbcK",
+    "KDtSVICCKKMLKKCCIK",
+    ".KMtSKccICKKCIccKK",
+    ".KDLtDSKKbKKbKKtHK",
+    ".KEDLMtMEDKStLHLtK",
+    "..KtDVtMEEDEMHLtK.",
+    "..KMDKVtEDEEMHLVK.",
+    "...KMDKSDEEMHLtK..",
+    "....KMDSDEEMHLK...",
+    "......KSDEMHLK....",
+    ".......KSDEtK.....",
+    ".........KMK......",
+  ]);
+
+  const plume = frame([
+    ".................SSS...............",
+    ".................SLtSS..SSS........",
+    ".......SS....SSSSSLLWLSSLLtSS......",
+    ".......StSSSLWWWWLLLWWLWWWLLS......",
+    "........SLWWWWWLLLttLWWWLLttSS.....",
+    ".....SSSStLLtttLWWWWWWWWLWWWWLS....",
+    "...StLWWtttLWWWWWWLtttMttLLWWLLS...",
+    "..SLWWWWWWWWWLLttMLLWWWWLtMttLWLSS.",
+    ".SLttMMMMttMMttLWWWWWLttMtLLLttLLtS",
+    ".SS...StttLWWWWWWWLtMMtLttLWWWtStMS",
+    ".....StLWWWWWLLtttMMtLLtMtMtLWLtSSS",
+    "...SLLWWWLttEMtLLLWWLLtMtS.StLLS...",
+    "..SLWWLLttMtLWWWWWLtMtLtS...SMS....",
+    "StLtttMEEMLLWWWLttEMtLtS.....S.....",
+    "SSSS..StLLWWLtttMEtLtMS............",
+    "....SSLWWLLtMMtLLLtMS..............",
+    "...StLLttMSttLLWtMMS...............",
+    "....SSSSSSttLLtMMStS...............",
+    ".........SttMSSS..SS...............",
+    "........SMS........................",
+    "........SS.........................",
+  ]);
+
+  // The far shoulder, breastplate and tabard move together.
   const armor = frame([
-    "....KK..................................",
-    "....KHK.................................",
-    "....KLHK................................",
-    ".....KHHK...............................",
-    "..KK.KLHHK........KKKKKK................",
-    "..KHKKLHHHK.....KKMtLLHLKK..............",
-    "..KLHKKLHHHK...KEMtLLHHWHLK.............",
-    "...KLHHKLHHHKKKDEMtLLHHHWHLK............",
-    "...KtLHHKLHHKKSDEMMttLLHLLtK............",
-    "....KtLLHKgGYKSDgGYYtLLHLYGK............",
-    ".....KKtLLoGYKSDKKKoGYLHYGKK............",
-    ".......KKKgGgKSDbCIKKoGHGKIK............",
-    "..........KKKKSDKcIWWKKHKWCK............",
-    ".............KSDEKKCICKHKIKK............",
-    ".............KSDEMMKKKMHLKLK............",
-    "..............KSDEMMMttHHHLK............",
-    "...............KSDEMKMtWHHK.............",
-    "...............KKSDEMMtHHKK.............",
-    "...............KbdKKEMtHKVK.............",
-    "..............KbbdBVKKKKVVK...KKKKK.....",
-    "..........KKbbdBBccCCCccBBdbKKtLHHLK....",
-    "..........KSbbddBBccCcBgGGgBKMtLHWHLK...",
-    "..........KSSDEMttLLHHHGCIGtKEMtLHHLK...",
-    "...........KSDEMttLLHHHgGGgLKDEMtLLtK...",
-    "...........KSDEMtLLHHHHHWHLtKgGYYYGoK...",
-    "...........KSDEMtLLHHHHHWHLtMKDMtLLtK...",
-    "...........KSDEMtLLHHHHHHHLtMKSEMttMK...",
-    "...........KSDEMttLLHHHLHHLtMKgGYYGoK...",
-    "...........KSDEMMttLLLLLHHLtMKKKKKKK....",
-    "...........KSDDEMMttLLLtHHLtMK..........",
-    "...........KSDDEMMMttttMHLttMK..........",
-    "...........KSSDEEMMMMMMEHLtMEK..........",
-    "...........KSSDDEEEEEEEDLtMMEK..........",
-    "............KSDEMtLLLHHHHHLtK...........",
-    "............KSDEMttLLLHHHHLtK...........",
-    "............KSDEMMttLLLLHLtMK...........",
-    ".............KSDEMttLLLtHLtK............",
-    ".............KSSDDEEMMMELMEK............",
-    "..............KSDEMtLLHHHHLK............",
-    "..............KSDEMMttLLHLtK............",
-    "..............KSSDDEEMMELMEK............",
-    "..............KSDEMtLLHHHHK.............",
-    "..............KSDEMttLLLHLK.............",
-    "..............KSDDEMMtttLtK.............",
-    ".............KggoGGGGYYYYGoK............",
-    ".............KrgooGGGYYCIYoK............",
-    ".............KrrgooGGGGYYGgK............",
-    "............KSDEMtLKbdBccCBdK...........",
-    "............KSDEMtLKbdBcCCBdK...........",
-    "...........KSSDEMtLKbdBcCCBdK...........",
-    "...........KrgoGGYGKbdBcCCBdK...........",
-    "...........KSDEMtLLKbdBcCcBdK...........",
-    "...........KSDEMtLLKbdBcCcBdK...........",
-    "...........KSDEMtLLKbdBBccBdK...........",
-    "...........KSDDEMtLKbdBBccBdK...........",
-    "...........KgoGGYYGKbdBBccBdK...........",
-    "...........KKKKKKKKKbdBBccBdK...........",
-    "...................KbdBBccBdK...........",
-    "...................KbdBBccBdK...........",
-    "...................KbdBBccBdK...........",
-    "...................KgbdBccdgK...........",
-    "...................KGgbBccgGK...........",
-    "....................KGgbcgGK............",
-    ".....................KGooGK.............",
-    "......................KGoK..............",
-    ".......................KK...............",
+    "......KKKKKKK......KKKK............",
+    "....KKdcCccBdK...KVVbBdK...........",
+    "...KbBCCcBBBbbKKKVVbdBcBK..........",
+    "..KbcCcBBBBddddbbbdBccCdKKKKKKK....",
+    "..KcBBBBddBBBBBBBBccCcbKKKLLHLtKK..",
+    ".KBBdddbbbdBBcccCCCcBgGGgKKHHWLLtK.",
+    ".KdbbbVVKKbbdBBBBBddgYICGoKHHLLMtK.",
+    "KbbVSDMttLttKKbbddbgGCIcGoKLttMMEK.",
+    "KVSDEtLHHLLLLttMKKbKgGYYgMKtMMEDDK.",
+    "KSEDtHHLMMLHHHHLLMtLMgggtLKDEEMMMK.",
+    "KSDMtLLMDMtLLHHWWWHLtLLWHLKDMLLttMK",
+    "KSDMttMESDEMttLHHHHLHLLHHLKttMMEooK",
+    ".KSDEEMEDtMDEMtLLLLtHLLLtMKGGGooKK.",
+    ".KSSDEMDStLtMDEMMttMHttMEKEMMttMK..",
+    ".KVSDDEEDMtLLtMEEEEELMEDSKMtLLtEK..",
+    "..KVSDDMMMDMttLLtttMtEESKgoGGGoK...",
+    "..KVSSEEttMDDEEMMMMEDDMKKKKKKKK....",
+    "...KSDDDMMtLLLLttMMtLMtK...........",
+    "...KSSDEEMMMttLLHHLLLtMK...........",
+    "...KSVSSDDDEEMMMtttLtEK............",
+    "....KDMtLLtMDSSDDDEMDK.............",
+    "....KSDEMtLLHHHHLLtHLtK............",
+    "....KVSDDEEMMMtttttLtMK............",
+    "....KSDMtMDDDDDEMMMESK.............",
+    "....KSSDEMMttLLLLLtHLtK............",
+    "....KVSSDDDEEMMMttMMEK.............",
+    "....KrggoogooggGGGGGooK............",
+    "...KrrrgggggggGYYHHYGoK............",
+    "...KrSrrSrrSrgGYGCCYGgK............",
+    "...KSDDgggggggoGYYYGoKgK...........",
+    "...KEMtLLLttttMKbdBBddbK...........",
+    "..KSDEMttLLLttMKdBccBdbK...........",
+    "..KSSDEEMMttLLtKdBCcBdbKK..........",
+    "..KgggooooGGGGgKdBCcBdbMK..........",
+    "..KVSSEEDDDDSSSKdBCcBdbLK..........",
+    ".KSDMtLLtttMDEKbBccBBdbLK..........",
+    ".KSDEMttLLLHHLKdBccBBdbMK..........",
+    ".KSSDEMMtttLLtKdBccBBdbEK..........",
+    ".KggooogGGYYGgKdBccBBdbKK..........",
+    ".KKKKKKKgggggKKdBccBBdbK...........",
+    "........KKKKKKbBBccBBdbK...........",
+    ".............KbBBcBBBdbK...........",
+    ".............KdBccBBBdbK...........",
+    ".............KdBccBBdboK...........",
+    ".............KoBccBBboGK...........",
+    ".............KGoBcBboGK............",
+    "..............KYoccgGK.............",
+    "...............KYGgGK..............",
+    "................KGgK...............",
+    ".................KK................",
   ]);
 
   const pauldron = frame([
-    ".....KKKKKK....",
-    "...KKLHHHHLKK..",
-    "..KtLHHWWWHHLK.",
-    ".KMtLHHWWHHHLLK",
-    "KEMtLLHHHHHHLLK",
-    "KDMttLLHHHLLLtK",
-    "KDEMttLLLLLttMK",
-    "KgDEMMtttttMMoK",
-    "KGgGYYYYYYGGooK",
-    ".KKogGGGGGooKK.",
-    "..KDEMtLLtMEK..",
-    "..KSDEMttMEDK..",
-    "..KgGYYYGGogK..",
-    "...KKKKKKKKK...",
+    "......KKKKKK......",
+    "....KKMtLLHLKK....",
+    "...KMtLHHWWHLtKK..",
+    "..KEMLLHHHLLLttMK.",
+    ".KDMtLLHLLtMEEtLK.",
+    ".KEMtLLttMEtLttMK.",
+    "KDEMttMESDMEMMMEK.",
+    "KEMtMEDtLMDDSDDDK.",
+    "KMMEDSLHtMESDEMtLK",
+    "KDEMtLLtMMtLLLtMEK",
+    "KogDEEMMMMttMDEogK",
+    ".KgggoGGGYYGGooKK.",
+    "..KKSSDEEMMMMDKK..",
+    "...KDEMtLLHHtMK...",
+    "...KSSDDEEMMMEK...",
+    "...KgoGGGYYGogK...",
+    "....KKKKKKKKKK....",
   ]);
 
   // Paint each limb once in light and once in shadow for the far side.
   const shade = {
-    ...colors, M: colors.D, t: colors.E, L: colors.M, H: colors.t,
+    ...colors, E: colors.D, M: colors.E, t: colors.E, L: colors.M, H: colors.t, W: colors.L,
     Y: colors.G, G: colors.o, o: colors.g,
   };
   const arm = [
-    "...KKKKKK...",
-    "..KSDEMtLK..",
-    ".KSDEMtLLLK.",
-    ".KSDEMtLLLK.",
-    ".KSDEMtLLLK.",
-    ".KSDEMtLLLK.",
-    ".KSDEMtLLLK.",
-    ".KSDEMtLHLK.",
-    ".KSDEMtLHLK.",
-    ".KSDEMtLLLK.",
-    ".KSDEMttLLK.",
-    ".KSDEMMttLK.",
-    ".KSSDEMMttK.",
-    "..KSSDEMMK..",
-    ".KKgGYYGoKK.",
-    "KMtLHHHHHLK.",
-    "KEMtLLWLttMK",
-    "KDEMtLLttMK.",
-    ".KDDMMMEEK..",
-    ".KEMtLLHHLK.",
-    ".KEMtLLHHLK.",
-    ".KDMtLLHHLK.",
-    ".KDMtLLHLtK.",
-    ".KDEMtLHLtK.",
-    "..KEMtLLtMK.",
-    "..KDEMtLtMK.",
-    "..KSDMtLtK..",
-    "..KggGYYgK..",
-    "..KogGGooK..",
-    "...KSSDDDK..",
-    "...KMLHHHLK.",
-    "...KtLLttMLK",
-    "...KLMtLKLLK",
-    "...KMEMEKttK",
-    "....KMDMKMK.",
-    ".....KKKKK..",
+    "....KKKKKK...",
+    "..KKDEMMttKK.",
+    ...Array(7).fill("..KSDMtLLLtK."),
+    ".KSSDDMMtLLK.",
+    ".KSDMttLLLMK.",
+    ".KSDEMMLttMK.",
+    ".KVSDDMMtEK..",
+    ".KVSSSDSEEK..",
+    "KKggotLLtMKK.",
+    "KEMtLHHHHLtK.",
+    "KEMtLHWHLLtMK",
+    "KSDMtLLtMMEDK",
+    ".KggMEEEDooK.",
+    ".KDMMtLLHLtK.",
+    ".KDEMtLLHHLK.",
+    ".KSDEMtLHLLK.",
+    ".KSDEMtLHLtK.",
+    ".KSSDMtLHtMK.",
+    "..KDEMtLLtEK.",
+    "..KSDMtLLtEK.",
+    "...KSDEMtMEK.",
+    "...KggoGYYGK.",
+    "...KSoGGGgoK.",
+    "...KVSSDDDSK.",
+    "...KEMtLLLtK.",
+    "...KDMtLLttMK",
+    "...KSSDEMtLtK",
+    "...KMEKMEKLtK",
+    "....KDSDEKDK.",
+    ".....KKKKKK..",
   ];
   const nearArm = frame(arm);
   const farArm = frame(arm, { ...colors, E: colors.D, M: colors.E, t: colors.M, L: colors.t, H: colors.L, W: colors.H });
 
   const leg = [
-    ...Array(8).fill("KSDEMtLLLtK....."),
-    ...Array(8).fill("KSDMtLLLtK......"),
-    "KSDMtLLtMK......",
-    "KSDEMMMMEK......",
-    "KSSggGYYGgK.....",
-    "KSDgGYYGGgK.....",
-    "KDMtLHHHHtLK....",
-    "KDMtLHWHHtLK....",
-    "KDMtLHHHLtLK....",
-    "KSDMtLLLtMK.....",
-    "KSDDEMtMEK......",
-    "KSSSDDEEK.......",
-    "KKSSSSSDK.......",
-    "KMMMMtLLtK......",
-    "KDMLLHHHLK......",
-    "KDMtLLHHLK......",
-    ...Array(3).fill("KSDMtLHLtK......"),
-    ...Array(5).fill("KSDMtLLMK......."),
-    ...Array(2).fill("KSDMtLtMK......."),
-    "KggGYYGGgK......",
-    "KoGYYGoooK......",
-    "KSDMtLLLtK......",
-    "KSDDMtLLMtKK....",
-    "KSDMtKEMLLHtKK..",
-    "KSDMtLKtLLHHHLK.",
-    "KSDDDEKMtLLLLtMK",
-    "KSSSSSSDDDDEEEEK",
-    "KKKKKKKKKKKKKKKK",
+    ".KSSDEMMMtttLK....",
+    ...Array(7).fill(".KSDEMMttLLtMK...."),
+    ".KSVSDEMMttMtK....",
+    ".KVSDKDEMMtLtK....",
+    ".KSDtSDMLLLHLK....",
+    ...Array(2).fill(".KSDEMStLLHHLK...."),
+    ".KSDEMDtLLHLtK....",
+    ".KSSDMEMtLLtMK....",
+    ".KVSSEEMtttMEK....",
+    "..KVSDEEMMMDK.....",
+    "..KSSDSSSSDEK.....",
+    "..KrrgoGGYYGoK....",
+    ".KSDgGYYGttooKK...",
+    ".KDEMtLLHHWLLtK...",
+    "KSDMMtLHWHHLLtK...",
+    "KDEMttLLHHLLtMK...",
+    ".KSDEMMtLLLtMDK...",
+    "..KSSSDMMtMEDK....",
+    "..KVVSSDDESKK.....",
+    "..KSSDDEEEK.......",
+    ".KgoGMMttLLtK.....",
+    ".KDEMtLHHWHLK.....",
+    ".KSDMtLLHHLtK.....",
+    ...Array(2).fill(".KSDEMtLHHLtK....."),
+    ...Array(2).fill(".KSDEMtLHLtMK....."),
+    ".KSDEMtLHLtK......",
+    ...Array(2).fill("..KSDEMtHLtK......"),
+    ...Array(2).fill("..KSDMMtLtMK......"),
+    "..KSDMMttMEK......",
+    "..KgrgoGGYoK......",
+    "..KogGGGoooK......",
+    "..KSDMtLLtMK......",
+    "..KDEMMtLtMMKK....",
+    "..KSSSDMtKLLLtKK..",
+    ".KDMtLLtEKtMtLHLK.",
+    ".KSDMMtMEKKEMtLLtK",
+    ".KSSSSSSDDDDDEEMEK",
+    ".KKKKKKKKKKKKKKKKK",
   ];
   const near = frame(leg);
   const far = frame(leg, shade);
@@ -207,11 +244,11 @@ const knight = (() => {
         const x = i < knee ? hip + (kneeX - hip) * i / knee :
           kneeX + (ankleX - kneeX) * Math.min(1, (i - knee) / (ankle - knee));
         const y = i - Math.round(lift * Math.min(1, i / ankle));
-        paint.drawImage(sprite, 0, i, sprite.width, 1, anchor + Math.round(x) - 5, y, sprite.width, 1);
+        paint.drawImage(sprite, 0, i, sprite.width, 1, anchor + Math.round(x) - 7, y, sprite.width, 1);
       }
     };
-    drawLeg(far, 4, farPose);
-    drawLeg(near, -2, nearPose);
+    drawLeg(far, 5, farPose);
+    drawLeg(near, -5, nearPose);
     return image;
   };
 
@@ -225,7 +262,7 @@ const knight = (() => {
     swing: Math.cos(step * 2 * Math.PI / poses.length) * 0.35,
     bob: [1, 2, 1, 0][step % 4],
   }));
-  const rest = { image: legs([-3, -6, 0], [5, 8, 0]), swing: 0.08, bob: 0 };
+  const rest = { image: legs([-8, -11, 0], [7, 7, 0]), swing: 0.06, bob: 0 };
 
   // The cape widens from the shoulders. The darker lining shows between the greaves.
   const cape = frame([
@@ -258,18 +295,27 @@ const knight = (() => {
     for (let i = 0; i < cape.height; i++) {
       const t = Math.min(1, i / 56);
       const wave = Math.sin(phase - t * 3) * t * (walking ? 3 : 2);
-      const left = Math.round(-16 - t ** 1.25 * (walking ? 17 : 15) + wave);
+      const left = Math.round(-19 - t ** 1.25 * (walking ? 16 : 15) + wave);
       const right = Math.round(6 - t * (walking ? 13 : 2));
-      ctx.drawImage(cape, 0, i, cape.width, 1, anchor + left, 21 + bob + i, right - left, 1);
+      ctx.drawImage(cape, 0, i, cape.width, 1, anchor + left, 29 + bob + i, right - left, 1);
+    }
+  };
+
+  // Keep the locks over the visor still and let the wind lift the tips.
+  const drawPlume = (phase, bob) => {
+    for (let x = 0; x < plume.width; x++) {
+      const t = Math.max(0, 1 - x / 22);
+      const wave = Math.round(2 * t * Math.sin(phase - t * 2));
+      ctx.drawImage(plume, x, 0, 1, plume.height, anchor - 24 + x, 1 + bob + wave, 1, plume.height);
     }
   };
 
   // Each arm turns about its shoulder.
   const drawArm = (sprite, x, bob, angle) => {
     ctx.save();
-    ctx.translate(anchor + x, 25 + bob);
+    ctx.translate(anchor + x, 33 + bob);
     ctx.rotate(angle);
-    ctx.drawImage(sprite, -5, -1);
+    ctx.drawImage(sprite, -7, -1);
     ctx.restore();
   };
 
@@ -282,10 +328,12 @@ const knight = (() => {
     ctx.drawImage(image, 0, canvas.height - image.height);
 
     // The arms swing opposite the legs. The near pauldron sits over its arm.
-    drawArm(farArm, 12, bob, -swing);
-    ctx.drawImage(armor, anchor - 20, bob);
-    drawArm(nearArm, -12, bob, swing);
-    ctx.drawImage(pauldron, anchor - 19, 18 + bob);
+    drawArm(farArm, 14, bob, -swing);
+    ctx.drawImage(armor, anchor - 14, 24 + bob);
+    ctx.drawImage(helm, anchor - 7, 9 + bob);
+    drawPlume(sway, bob);
+    drawArm(nearArm, -15, bob, swing);
+    ctx.drawImage(pauldron, anchor - 23, 26 + bob);
   };
 
   return { canvas, draw, anchor };
