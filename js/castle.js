@@ -175,21 +175,41 @@ const drawCastle = ({
       }
     }
   }
-  for (let y = deckRow - 66; y < deckRow; y++) {
+  const archWidth = (y) => {
     const rise = Math.max(0, deckRow - 40 - y);
-    const half = Math.round(18 * (1 - (rise / 26) ** 1.6));
-    const rail = (deckRow - y) % 7 === 4;
+    return Math.round(18 * (1 - (rise / 26) ** 1.6));
+  };
+  for (let y = deckRow - 66; y < deckRow; y++) {
+    const half = archWidth(y);
     for (let dx = -half - 4; dx <= half + 4; dx++) {
       const rim = Math.abs(dx) - half;
-      const bar = dx % 5 === 0;
-      const iron = bar && rail ? wall[1] : 0x5b385f;
-      const doorway = rise > 4 && (bar || rail) ? iron : 0x281838;
+      if (rim < -1) continue;
       const arch = rim === 4 ? 2 : rim > 1 ? 5 : rim === 1 ? 3 : 0;
-      paint(gate + dx, y, rim >= 0 ? wall[arch] : rim === -1 ? slate[1] : doorway);
+      paint(gate + dx, y, rim >= 0 ? wall[arch] : slate[1]);
     }
   }
   block(gate - 2, deckRow - 68, 5, 2, wall[5]);
   block(gate - 1, deckRow - 66, 3, 2, wall[3]);
+
+  // The ironwork slides behind the arch. Repaint the gaps as the rails move past.
+  const drawPortcullis = (drop, pixel = paint) => {
+    const bottom = deckRow - 1 - Math.round(44 * (1 - drop));
+    for (let y = deckRow - 66; y < deckRow; y++) {
+      const half = archWidth(y) - 2;
+      const h = bottom - y;
+      const rail = h % 10;
+      for (let dx = -half; dx <= half; dx++) {
+        const bar = dx - Math.round(dx / 6) * 6;
+        let color = 0x281838;
+        if (rail === 5 || rail === 6) color = bar === 0 ? steel.G : rail === 6 ? wall[1] : slate[2];
+        else if (h >= 0 && (bar === 0 || (h > 2 && Math.abs(bar) === 1))) {
+          color = bar === -1 ? wall[1] : bar === 0 ? slate[2] : slate[1];
+        }
+        pixel(gate + dx, y, color);
+      }
+    }
+  };
+  drawPortcullis(0);
 
   for (let x = columns - 10; x > tower + 26; x -= 14 + Math.floor(random(x, 10) * 18)) {
     drawFir(x, deckRow, 26 + Math.floor(random(x, 5) * 36));
@@ -198,5 +218,5 @@ const drawCastle = ({
     const flowers = random(x, 11) > 0.7;
     drawBush(x, deckRow + 4, (flowers ? 8 : 12) + random(x, 3) * 10, flowers ? blossom : leaves);
   }
-  return { windows, towerLights, gateTop };
+  return { windows, towerLights, gateTop, drawPortcullis };
 };

@@ -37,7 +37,7 @@ const scene = (() => {
   let cell; // Size of one art pixel in CSS pixels.
   let columns, rows;
   let waterRow, deckRow, castleLeft, bridgeStart, spacing;
-  let skyHeight, extraSky, gateTop;
+  let skyHeight, extraSky, gateTop, drawPortcullis;
   let windows = [];
   let towerLights = [];
   let glints = [];
@@ -45,9 +45,8 @@ const scene = (() => {
   let marks = []; // Whether each answered step was right
   let built = 0; // Completed half-arches
   let building; // The bridge section or castle lights being drawn
-  let place = 0; // 0 to 10 along the bridge, then 11 at the gate
+  let place = 0; // 10 stops outside the gate, 11 enters the castle
   let walk;
-  let arrived = false;
   let banner; // Set to "title" once fonts load, null during play, then the round's results
   let sparkles = [];
   let playStart = 0;
@@ -231,6 +230,21 @@ const scene = (() => {
     }
   };
 
+  const drawCluster = ({ x, y, radius }, palette, shade, base = y + radius) => {
+    for (let py = Math.floor(y - radius); py <= Math.min(base, y + radius); py++) {
+      for (let px = Math.floor(x - radius); px <= x + radius; px++) {
+        const dx = (px - x) / radius;
+        const dy = (py - y) / radius;
+        // Offset short leaf clusters so the light breaks over the crown.
+        const leaf = random((px + (py >> 1)) >> 1, py >> 1);
+        const edge = dx * dx + dy * dy + leaf * 0.32;
+        if (edge >= 1.1) continue;
+        const light = 0.54 - dx * 0.23 - dy * 0.38 + (leaf - 0.5) * 0.32;
+        paint(px, py, pick(palette, light - shade, px, py, 0.22));
+      }
+    }
+  };
+
   const drawBush = (x, base, size, palette = leaves, shade = 0) => {
     const root = Math.round(size * 0.6);
     for (let i = 0; i < root; i++) {
@@ -242,20 +256,7 @@ const scene = (() => {
       y: base - size * (0.28 + random(i, x) * 0.58),
       radius: size * (0.3 + random(x + i, base) * 0.22),
     })).sort((a, b) => a.y - b.y);
-    for (const puff of puffs) {
-      for (let py = Math.floor(puff.y - puff.radius); py <= Math.min(base, puff.y + puff.radius); py++) {
-        for (let px = Math.floor(puff.x - puff.radius); px <= puff.x + puff.radius; px++) {
-          const dx = (px - puff.x) / puff.radius;
-          const dy = (py - puff.y) / puff.radius;
-          // Offset short leaf clusters so the light breaks over the crown.
-          const leaf = random((px + (py >> 1)) >> 1, py >> 1);
-          const edge = dx * dx + dy * dy + leaf * 0.32;
-          if (edge >= 1.1) continue;
-          const light = 0.54 - dx * 0.23 - dy * 0.38 + (leaf - 0.5) * 0.32;
-          paint(px, py, pick(palette, light - shade, px, py, 0.22));
-        }
-      }
-    }
+    for (const puff of puffs) drawCluster(puff, palette, shade, base);
   };
 
   // On both shores the sun catches the inner slopes and the tips of the peaks.
@@ -369,93 +370,65 @@ const scene = (() => {
     coping.forEach((color, i) => block(castleLeft, deckRow + i, 74, 1, color));
   };
 
-  // Blossom clusters follow the forks of the branches. The lightest petals catch the sun.
-  const drawBlossoms = (top) => {
-    const colors = [...blossom, 0xfff1cf];
-    const canopy = [
-      "343..3..........................................",
-      "3433.333..33....................................",
-      "3322335433443.33................................",
-      "23323445433433443..3............................",
-      "333222443332223333343...........................",
-      "2333332333323233543333..........................",
-      "232333333322234534332233........................",
-      "2223223232223334433332432......3................",
-      "2112221112223233332344332....3443...............",
-      "11211223212222323323443223..335333..............",
-      "21112333332122322232222322234333433343..........",
-      "10123443543321212122322344333423332333..........",
-      "101234524433321112212443533322333344322.........",
-      "1233334433223332101223333333223322243211........",
-      "2333333323222443111334433322234222322121........",
-      "334533223233343212354343322233334312110...3.....",
-      "34433322223222112233453323543221310110..3343....",
-      "3333232221231101123333323443221210..33345333....",
-      "32232221210101021223223233322110..23443343323...",
-      "2221222110.0..3234332222333210..3334343323332...",
-      "212211210..3332335432222122110.23345332222320...",
-      "1213210..33344323333231112210.23333322212110....",
-      "101011.335434322122232110110..23322210110.......",
-      "0..1023434533322112110..00....2122110...........",
-      "333.333333322210.010..........11010.............",
-      "354333422222310...............0.................",
-      "33334432221210..................................",
-      "233323211010....................................",
-      "22122210........................................",
-      "110210..........................................",
-      "0100............................................",
+  // Layer the blossom clusters along the forks, from the shaded underside to the sunlit tips.
+  const drawBlossoms = (crown) => {
+    const clusters = [
+      [2, 8, 19], [20, 5, 14], [34, 2, 16], [57, 3, 12], [71, 7, 10], [83, 8, 7],
+      [9, -8, 21], [27, -7, 15], [48, -4, 13], [66, -6, 10], [79, 3, 7], [88, 7, 4],
+      [0, -21, 13], [15, -19, 10], [27, -16, 9], [38, -10, 10], [58, -10, 9],
+      [3, 9, 11], [14, 6, 8], [29, 10, 7], [42, 4, 10], [67, 10, 7],
     ];
-    // Round the corners of the painted clusters on the fine grid. Keep the gaps
-    // between branches open and let highlights follow the outer petals.
-    canopy.forEach((row, y) => [...row].forEach((c, x) => {
-      if (c === ".") return;
-      for (const v of [0, 1]) {
-        const neighbor = canopy[y + v * 2 - 1]?.[x];
-        for (const u of [0, 1]) {
-          const side = row[x + u * 2 - 1];
-          const corner = side === neighbor && side !== "." && side !== undefined;
-          const petal = corner ? side : c;
-          const highlight = !v && c === "4" && neighbor === "3" && u;
-          paint(2 * x + u, top + 2 * y + v, colors[highlight ? 5 : petal]);
-        }
-      }
-    }));
+    for (const [x, dy, radius] of clusters) {
+      drawCluster({ x, y: crown + dy, radius }, blossom, dy > 0 && radius >= 12 ? 0.18 : 0);
+    }
+    for (const [x, dy] of [[6, -24], [23, -19], [10, 3], [29, 7], [38, -1], [55, -13], [65, 7], [78, 1]]) {
+      const y = crown + dy;
+      block(x - 2, y - 1, 5, 3, blossom[4]);
+      block(x - 1, y - 2, 3, 5, blossom[4]);
+      block(x - 1, y - 1, 2, 2, 0xfff1cf);
+      paint(x + 1, y + 1, blossom[3]);
+    }
   };
 
   const drawBank = () => {
     const edge = bridgeStart;
     // Overhanging cherry boughs frame the knight without obscuring his silhouette.
-    const crown = deckRow - Math.min(116, Math.floor(deckRow * 0.64));
+    const crown = deckRow - 126;
     const branch = (x, y, endX, endY, thick, bend) => {
-      const length = Math.max(Math.abs(endX - x), Math.abs(endY - y));
-      for (let i = 0; i <= length; i++) {
-        const t = i / length;
-        const bow = Math.sin(t * Math.PI) * bend;
-        const px = Math.round(lerp(x, endX, t) + bow);
-        const py = Math.round(lerp(y, endY, t) - bow);
-        const w = Math.max(1, Math.round(thick * (1 - t * 0.65)));
-        block(px, py, w, w, 0x301d45);
-        block(px + w - 2, py, 2, Math.ceil(w / 2), 0x763962);
+      for (let py = y; py >= endY; py--) {
+        const t = (y - py) / (y - endY);
+        const w = Math.round(thick * (1 - t * 0.75));
+        const left = Math.round(lerp(x, endX, t) + Math.sin(t * Math.PI) * bend - w / 2);
+        const rim = Math.round(w * (0.12 + noise(x, py * 0.1) * 0.25));
+        block(left, py, w, 1, 0x301d45);
+        block(left + w - rim, py, rim, 1, 0x5b2c56);
+        if (rim > 2) paint(left + w - 1, py, 0x964772);
       }
     };
     if (edge > 60 && deckRow - extraSky > 168) {
-      branch(-10, deckRow, 10, crown + 42, 22, 6);
-      branch(12, crown + 46, 2, crown + 2, 12, -6);
-      branch(10, crown + 44, 50, crown + 20, 12, 6);
-      branch(40, crown + 22, 76, crown + 10, 6, 2);
-      branch(26, crown + 30, 34, crown - 6, 8, -4);
-      branch(52, crown + 16, 68, crown - 2, 6, -4);
-      drawBlossoms(crown - 34);
+      branch(-5, deckRow, 15, crown + 55, 30, 8);
+      branch(14, crown + 62, -3, crown + 14, 14, -5);
+      branch(14, crown + 62, 57, crown + 12, 16, -4);
+      branch(41, crown + 27, 76, crown + 6, 9, 2);
+      branch(23, crown + 45, 28, crown, 9, 5);
+      branch(47, crown + 22, 66, crown - 10, 8, 4);
+      drawBlossoms(crown);
     }
-    for (let x = 0; x < edge - 32; x += 10) drawBush(x, deckRow + 4, 12 + random(x, 1) * 12);
+    // Tuck the shrubs behind the coping and leave bare stone under the knight.
+    for (let x = 0; x < edge - 42; x += 14) {
+      const size = Math.min(26, edge - 34 - x);
+      drawBush(x, deckRow, size, leaves, 0.1);
+      drawBush(x + 2, deckRow, size * 0.63, x % 28 ? leaves : blossom);
+    }
     for (let y = deckRow; y < waterRow; y++) {
       for (let x = 0; x < edge; x++) {
         paint(x, y, bridgeStone(x, y));
       }
     }
-    for (let x = 0; x < edge - 8; x += 12) {
-      drawBush(x, waterRow, 10 + random(x, 12) * 10);
-      if (x < edge - 28) drawBush(x, deckRow + 8, 10 + random(x, 8) * 12, x % 24 ? blossom : leaves);
+    // Taper the waterline planting before the first arch cuts across it.
+    for (let x = 0; x < edge - 16; x += 14) {
+      const size = Math.min(12 + random(x, 12) * 12, (edge - x - 6) * 0.8);
+      drawBush(x, waterRow - 1, size, leaves, 0.08);
     }
   };
 
@@ -577,7 +550,7 @@ const scene = (() => {
     drawCloudBank(-1, (columns - sunX) * 0.81, extraSky + skyHeight * 0.45);
     drawLand();
     drawCrag();
-    ({ windows, towerLights, gateTop } = drawCastle({
+    ({ windows, towerLights, gateTop, drawPortcullis } = drawCastle({
       columns, deckRow, extraSky, castleLeft, paint, block, random, drawFir, drawBush,
       wall, slate, steel, glass, leaves, blossom,
     }));
@@ -688,10 +661,12 @@ const scene = (() => {
     if (building.section) built++;
     building = undefined;
   };
+  const closeGate = (drop) => drawPortcullis(drop, (x, y, color) => drawBuilt([x, y, color]));
   const drawBridge = () => {
     layers.bridge.clearRect(0, 0, columns, rows);
     for (let i = 0; i < built; i++) sectionPixels(i).forEach(drawBuilt);
-    if (arrived) windowPixels().forEach(drawBuilt);
+    if (!walk && place === steps) closeGate(1);
+    if (place === steps + 1) windowPixels().forEach(drawBuilt);
   };
 
   // ---------- Knight and water ----------
@@ -717,6 +692,12 @@ const scene = (() => {
     }
     ctx.globalAlpha = 1;
     ctx.drawImage(sprite, left, feet - sprite.height);
+    // The flags stand on the near edge of the bridge, in front of the knight's boots.
+    const x = Math.max(bridgeStart, left);
+    const width = Math.min(castleLeft, left + sprite.width) - x;
+    if (width > 0) {
+      ctx.drawImage(layers.bridge.canvas, x, deckRow - 28, width, 28, x, deckRow - 28, width, 28);
+    }
   };
 
   // One ripple spreads across the lake below the knight as each note is struck.
@@ -795,12 +776,12 @@ const scene = (() => {
       ctx.strokeText(text, center, y, width);
       ctx.fillText(text, center, y, width);
     };
-    label("Journey Complete", top - (compact ? 8 : 12), "#fff1cf", half * 2 - 24);
+    label(banner.heading, top - (compact ? 8 : 12), "#fff1cf", half * 2 - 24);
     label(`${banner.accuracy}% Accuracy · ${banner.time}`, bottom + size + 4, "#fff8dc", half * 2);
 
     // A gold rule on each side of the heading, tipped with a faceted diamond.
     const axis = Math.floor(center);
-    const inset = Math.min(half - 6, Math.ceil(ctx.measureText("Journey Complete").width / 2) + 10);
+    const inset = Math.min(half - 6, Math.ceil(ctx.measureText(banner.heading).width / 2) + 10);
     const mid = top - Math.round(size / 2) - (compact ? 6 : 10);
     for (const side of [-1, 1]) {
       const x = axis + side * half;
@@ -817,26 +798,28 @@ const scene = (() => {
     }
     if (perfect) {
       const crown = [
-        "............Y............",
-        "...........YYY...........",
-        "Y.........YGGGY.........Y",
-        "YY........YGGGY........YY",
-        "YGYY.....YGGGGGY.....YYGY",
-        "YGGGYY..YGGGYGGGY..YYGGGY",
-        ".GGGGGYYGGGYBYGGGYYGGGGG.",
-        ".GGGGGGGGGYBCBYGGGGGGGGG.",
-        ".gGGGGGGGGGYBYGGGGGGGGGg.",
-        "..gGGGGGGGGGYGGGGGGGGGg..",
-        "..ggggggggggggggggggggg..",
-        "..YYYYYYYYYYYYYYYYYYYYY..",
-        "..GGGGGGGGGGGGGGGGGGGGG..",
-        "..ggggggggggggggggggggg..",
+        "...............K...............",
+        "..............KYK..............",
+        "KK...........KYYYK...........KK",
+        "KYK..........KYGYK..........KYK",
+        "KYYK........KYGGGYK........KYYK",
+        "KYGYK......KYGYYYGYK......KYGYK",
+        ".KYGGKK...KYGYCBCYGYK...KKGGYK.",
+        ".KYGGGYKKKYGYBCBBBYGYKKKYGGGYK.",
+        ".KYGYYGGYGGGGYBBBYGGGGYGGYYGYK.",
+        "..KGGGGGGGGGGGYYYGGGGGGGGGGGK..",
+        "..KgGGGGggGGGGGGGGGGGggGGGGgK..",
+        "..KgggggggggggggggggggggggggK..",
+        "..KYYYYYYYYYYYYYYYYYYYYYYYYYK..",
+        "..KGGGGGGGGGGGGGGGGGGGGGGGGGK..",
+        "..KgggggggggggggggggggggggggK..",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKK..",
       ];
-      const x = axis - 12;
-      const y = top - size - (compact ? 24 : 30);
+      const x = axis - 15;
+      const y = top - size - (compact ? 22 : 27);
       crown.forEach((row, dy) => [...row].forEach((c, dx) => {
         if (c === ".") return;
-        ctx.fillStyle = css(steel[c]);
+        ctx.fillStyle = c === "K" ? "#311d50" : css(steel[c]);
         ctx.fillRect(x + dx, y + dy, 1, 1);
       }));
     }
@@ -935,10 +918,11 @@ const scene = (() => {
       walk.start ??= now;
       const t = calm.matches ? 1 : Math.min(1, (now - walk.start) / walk.duration);
       place = lerp(walk.from, walk.to, smooth(t));
+      // Let the knight approach before the gate drops under its own weight.
+      if (walk.to === steps && t > 0.6) closeGate(((t - 0.6) / 0.4) ** 2);
       if (t === 1) {
         walk = undefined;
         if (place > steps) {
-          arrived = true;
           building = { pixels: windowPixels(), done: 0, duration: 1100 };
         }
       }
@@ -1035,7 +1019,6 @@ const scene = (() => {
       built = 0;
       building = walk = undefined;
       place = 0;
-      arrived = false;
       drawBridge();
       fade("bridge", 1);
       fade("actors", 1);
@@ -1060,8 +1043,8 @@ const scene = (() => {
     soundStopped() {
       playStart = 0;
     },
-    showResult(score, accuracy, time) {
-      banner = { score, accuracy, time };
+    showResult(result) {
+      banner = result;
       drawBanner();
       pan(false);
       fade("banner", 1);

@@ -14,6 +14,7 @@ const intervals = [
   { name: "Octave", path: "Octaves/Octave", up: -29.7, down: -29.1 },
 ];
 const questionCount = 10;
+const castleGoal = 6;
 const targetLoudness = -20;
 const shortScreen = matchMedia("(max-height: 499px)");
 
@@ -112,11 +113,12 @@ const showStep = () => {
   element("message").textContent = `Step ${questionIndex + 1} of ${questionCount}`;
 };
 
+const canEnterCastle = () => correctAnswers >= castleGoal;
+
 const resetAnswers = () => {
   questionStart = 0;
   showStep();
   element("nextButton").disabled = true;
-  element("nextButton").textContent = questionIndex === questionCount - 1 ? "Enter the Castle" : "Next Step";
   for (const button of element("answers").children) {
     button.className = "";
     button.disabled = true;
@@ -181,6 +183,8 @@ const answer = (choice) => {
   const size = Math.abs(change);
   const distance = `${change > 0 ? "up" : "down"} ${size} semitone${size === 1 ? "" : "s"}`;
   element("message").textContent = `${correct ? "Huzzah!" : "Nay! The answer was"} ${interval.name}, ${distance}.`;
+  const last = questionIndex === questionCount - 1;
+  element("nextButton").textContent = !last ? "Next Step" : canEnterCastle() ? "Enter the Castle" : "Approach the Gate";
   element("nextButton").disabled = false;
   element("nextButton").focus();
 };
@@ -195,21 +199,25 @@ const finishGame = () => {
   stopSound();
   const seconds = Math.floor(answerTime / 1000);
   const newBest = saveBest(seconds);
-  scene.walkTo(questionCount + 1);
+  const entered = canEnterCastle();
+  const heading = !entered ? "Gate Closed" : correctAnswers === questionCount ? "Perfect Journey" : "Journey Complete";
   const accuracy = Math.round(correctAnswers / questionCount * 100);
-  scene.showResult(correctAnswers, accuracy, formatTime(seconds));
+  scene.walkTo(entered ? questionCount + 1 : questionCount);
+  scene.showResult({ heading, score: correctAnswers, accuracy, time: formatTime(seconds) });
 
   // Announce the result drawn in the sky to screen readers too.
   const summary = document.createElement("span");
   summary.className = "visually-hidden";
-  summary.textContent = `Journey complete. ${correctAnswers} of ${questionCount} correct. ${accuracy}% accuracy in ${seconds} seconds. `;
-  const record = newBest ? "New high score!" : bestText();
+  summary.textContent = `${heading}. ${correctAnswers} of ${questionCount} correct. ${accuracy}% accuracy in ${seconds} seconds. `;
+  if (!entered) summary.textContent += `${element("goal").textContent} `;
+  const record = newBest && entered ? "New high score!" : bestText();
   summary.textContent += record;
   element("message").replaceChildren(summary);
   element("best").textContent = record;
   element("questionArea").hidden = true;
   element("startArea").hidden = false;
-  element("startButton").textContent = "Play Again";
+  element("goal").hidden = entered;
+  element("startButton").textContent = entered ? "Play Again" : "Try Again";
   element("startButton").focus();
 };
 
@@ -246,6 +254,7 @@ for (const [index, interval] of intervals.entries()) {
 element("startButton").addEventListener("click", startGame);
 element("replayButton").addEventListener("click", playQuestion);
 element("nextButton").addEventListener("click", nextStep);
+element("goal").textContent = `Get ${castleGoal} of ${questionCount} right to enter the castle.`;
 element("best").textContent = bestText();
 scene.open();
 

@@ -17,6 +17,8 @@ The following intervals are potential answers:
 - Major and minor sevenths
 - Octave
 
+Get at least 6 of the 10 intervals right to enter the castle and light its windows. With 5 or fewer, the gate closes and you can try again. A perfect 10 earns the crown.
+
 Your high score is determined by both your interval recognition accuracy and the speed at which you complete the 10 questions. The clock only runs while you are answering, and your best score is saved in your browser.
 
 ## Technologies Used
