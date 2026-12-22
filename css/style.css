@@ -207,11 +207,11 @@ button:focus-visible {
     visibility: hidden;
 }
 
+/* Keep the goal and start button below the bridge as the sky pans into view. */
 #startArea {
     position: relative;
-    top: 28px;
+    top: 132px;
     align-self: start;
-    margin-top: clamp(28px, 5vh, 52px);
 }
 
 #startArea button {
@@ -255,10 +255,15 @@ button:focus-visible {
     }
 }
 
-/* Keep the goal and start button below the bridge when the sky pans into view. */
-@media (max-width: 699px), (max-height: 600px) {
+@media (max-width: 699px) {
     #startArea {
-        top: 76px;
+        top: 156px;
+    }
+}
+
+@media (min-width: 700px) and (max-height: 600px) {
+    #startArea {
+        top: 104px;
     }
 }
 

@@ -180,7 +180,7 @@ const playQuestion = async () => {
   try {
     if (!await playSound(questions[index])) return;
   } catch {
-    if (index === questionIndex) element("message").textContent = "The sound didn't load. Replay to try again.";
+    if (index === questionIndex) element("message").textContent = "The sound didn't load. Replay to try again";
     return;
   }
   // The first time a question is heard, the clock starts and the answers unlock.
@@ -224,7 +224,7 @@ const answer = (choice) => {
   scene.buildStep(correct);
   const size = Math.abs(change);
   const distance = `${change > 0 ? "up" : "down"} ${size} semitone${size === 1 ? "" : "s"}`;
-  element("message").textContent = `${correct ? "Huzzah!" : "Nay! The answer was"} ${interval.name}, ${distance}.`;
+  element("message").textContent = `${correct ? "Huzzah!" : "Nay! The answer was"} ${interval.name}, ${distance}`;
   const last = questionIndex === questionCount - 1;
   element("nextButton").textContent = !last ? "Next Step" : canEnterCastle() ? "Enter the Castle" : "Approach the Gate";
   element("nextButton").disabled = false;
@@ -296,7 +296,7 @@ for (const [index, interval] of intervals.entries()) {
 element("startButton").addEventListener("click", startGame);
 element("replayButton").addEventListener("click", playQuestion);
 element("nextButton").addEventListener("click", nextStep);
-element("goal").textContent = `Get ${castleGoal} of ${questionCount} right to enter the castle.`;
+element("goal").textContent = `Get ${castleGoal} of ${questionCount} right to enter the castle`;
 element("best").textContent = bestText();
 scene.open();
 

@@ -32,12 +32,13 @@ const scene = (() => {
   const holder = document.getElementById("scene");
   const shore = document.getElementById("shore");
   const intro = document.getElementById("intro");
+  const startArea = document.getElementById("startArea");
   const layers = Object.fromEntries([...holder.children].map((canvas) => [canvas.id, canvas.getContext("2d")]));
 
   let cell; // Size of one art pixel in CSS pixels.
   let columns, rows;
   let waterRow, deckRow, castleLeft, bridgeStart, spacing;
-  let skyHeight, extraSky, gateTop, drawPortcullis;
+  let skyHeight, extraSky, gateTop, gateCenter, drawPortcullis;
   let windows = [];
   let towerLights = [];
   let glints = [];
@@ -368,7 +369,7 @@ const scene = (() => {
         paint(x, y, bridgeStone(x, y));
       }
     }
-    coping.forEach((color, i) => block(castleLeft, deckRow + i, 74, 1, color));
+    coping.forEach((color, i) => block(castleLeft, deckRow + i, 110, 1, color));
   };
 
   // Layer the blossom clusters along the forks, from the shaded underside to the sunlit tips.
@@ -479,6 +480,13 @@ const scene = (() => {
         paint(x, y, mix(color, deepWater[1], 0.54 * panel * shade));
       }
     }
+    // A low, uneven far shore with a thin glimmer at the water's edge.
+    for (let x = bridgeStart; x < castleLeft; x++) {
+      const height = 2 + Math.round(noise(x / 12, 18) * 3);
+      const light = 1 - smooth(Math.min(1, Math.abs(x - sunX) / (sunRadius * 2)));
+      block(x, waterRow - height, 1, height, mix(forest[0], slate[3], light * 0.55));
+      paint(x, waterRow, mix(slate[3], sky[4], light * 0.8 + waveAt(x, 0) * 0.2));
+    }
     glints = Array.from({ length: Math.round(columns / 8) }, (_, i) => ({
       x: Math.floor(random(i, 21) * columns),
       y: waterRow + 6 + Math.floor(random(i, 22) ** 1.5 * (lake - 8)),
@@ -556,8 +564,8 @@ const scene = (() => {
     drawCloudBank(-1, (columns - sunX) * 0.81, extraSky + skyHeight * 0.45);
     drawLand();
     drawCrag();
-    ({ windows, towerLights, gateTop, drawPortcullis } = drawCastle({
-      columns, deckRow, extraSky, castleLeft, paint, block, random, drawFir, drawBush,
+    ({ windows, towerLights, gateTop, gateCenter, drawPortcullis } = drawCastle({
+      columns, deckRow, castleLeft, paint, block, random, drawFir, drawBush,
       wall, slate, steel, glass, leaves, blossom,
     }));
     drawBank();
@@ -708,7 +716,8 @@ const scene = (() => {
     const progress = (place - lastStop) / (entering ? 2 : 1);
     const lastFlag = flagLeft(lastStop) + 2 + flagWidth();
     const stop = Math.max(start + spacing * steps, lastFlag + Math.round(36 * knightScale));
-    return lerp(start + spacing * lastStop, entering ? castleLeft + 36 : stop, progress);
+    // The cape trails a little farther back than the boots reach forward.
+    return lerp(start + spacing * lastStop, entering ? gateCenter + 5 : stop, progress);
   };
 
   const drawKnight = (time, moving) => {
@@ -855,21 +864,22 @@ const scene = (() => {
     // Center on the screen. The sky is wider above the gatehouse, up to the stair tower.
     const center = holder.clientWidth / (2 * cell);
     const clearWidth = 2 * (castleLeft - center - 10);
-    const maxWidth = Math.min(castleLeft - 10, clearWidth + 132);
-    const compact = maxWidth < 360 || sunY - sunRadius < 152;
+    const maxWidth = Math.min(castleLeft - 10, clearWidth + 202);
+    const compact = clearWidth < 250 || sunY - sunRadius < 152;
     let skyRoom = sunY - sunRadius - 6;
     let introRoom = 0;
     if (!result) {
       intro.hidden = false;
-      intro.style.maxWidth = `${Math.floor(maxWidth * cell)}px`;
+      intro.style.maxWidth = `${Math.floor(Math.max(220, maxWidth * cell))}px`;
       introRoom = Math.ceil(intro.offsetHeight / cell) + 10;
-      if (clearWidth * cell < intro.scrollWidth) skyRoom = Math.min(skyRoom, gateTop - 4);
-    } else if (clearWidth < (compact ? 170 : 220)) {
-      skyRoom = Math.min(skyRoom, gateTop - 4);
+      if (clearWidth * cell < intro.scrollWidth) skyRoom = Math.min(skyRoom, gateTop - 8);
+    } else if (clearWidth < 170) {
+      skyRoom = Math.min(skyRoom, gateTop - 8);
     }
     const crownRoom = banner.score === steps ? 20 : 0;
     const padding = compact ? 28 : 38;
     const highest = result ? Math.max(34, skyRoom - padding * 2 - crownRoom) : skyRoom - introRoom - 6;
+    const scoreTop = (height) => padding + crownRoom + Math.max(0, Math.round((highest - height) / 2));
     const styles = result ? [[grand, 1], [large, 1], [medium, 1], [compactScore, 1], [small, 1]] : [
       [large, 2, true], [large, 1, true], [medium, 1, true], [compactScore, 1, true],
       [large, 1, false], [medium, 1, false], [small, 1, true], [small, 1, false],
@@ -881,7 +891,11 @@ const scene = (() => {
       const height = type.ascent + type.descent + type.leading * (lines.length - 1);
       return { type, zoom, lines, width, height };
     });
-    const { type, zoom, lines, width, height } = options.find((o) => o.width * o.zoom <= maxWidth && o.height * o.zoom <= highest) ?? options.at(-1);
+    const { type, zoom, lines, width, height } = options.find((o) => {
+      if (o.width * o.zoom > maxWidth || o.height * o.zoom > highest) return false;
+      // A wide score may extend over the gate only if it clears the spires.
+      return !result || o.width <= clearWidth || scoreTop(o.height) + o.height < gateTop - 6;
+    }) ?? options.at(-1);
 
     plan.canvas.width = width;
     plan.canvas.height = height;
@@ -894,15 +908,19 @@ const scene = (() => {
 
     const ctx = layers.banner;
     const left = Math.round(center - width * zoom / 2);
-    const top = result ? padding + crownRoom + Math.max(0, Math.round((highest - height) / 2)) :
-      Math.round(clamp((skyRoom - height * zoom - introRoom) / 2, 4, 120));
+    const titleLimit = width * zoom > clearWidth ? gateTop - height * zoom - 10 : 120;
+    const top = result ? scoreTop(height) :
+      Math.round(clamp((skyRoom - height * zoom - introRoom) / 2, 4, titleLimit));
     if (!result) intro.style.top = `${(top + height * zoom + 10) * cell}px`;
     // Use a sharper backing canvas for the small labels. Keep the score on the art grid.
     const scale = result ? clamp(Math.round(cell * devicePixelRatio), 1, 2) : 1;
     ctx.canvas.width = columns * scale;
     ctx.canvas.height = (top + height * zoom + padding + 6) * scale;
     ctx.scale(scale, scale);
-    if (result) drawResultFrame(ctx, center, top, height, compact, maxWidth);
+    if (result) {
+      const labelWidth = skyRoom > gateTop ? clearWidth : maxWidth;
+      drawResultFrame(ctx, center, top, height, compact, labelWidth);
+    }
     // Draw whole runs of pixels, first the dark outline and shadow, then the letters.
     for (const letters of [false, true]) {
       const grow = letters ? 0 : 2;
@@ -983,15 +1001,19 @@ const scene = (() => {
     columns = 2 * layoutColumns;
     rows = 2 * Math.ceil(height / unit);
     const stageRows = Math.floor(stage / unit);
-    skyHeight = 2 * (stageRows - clamp(Math.round(stageRows * 0.17), 12, 34));
-    deckRow = skyHeight - 2 * clamp(Math.round(stageRows * 0.19), 23, 40);
-    castleLeft = 2 * Math.round(layoutColumns - clamp(layoutColumns * 0.35, 66, 142));
+    // Lower both shores together, leaving room for the arches and a strip of water above the controls.
+    skyHeight = 2 * (stageRows - Math.ceil((width < 700 ? 32 : 20) / unit));
+    deckRow = skyHeight - 2 * clamp(Math.round(stageRows * 0.17), 23, 36);
+    castleLeft = 2 * Math.round(layoutColumns - clamp(layoutColumns * 0.4, 66, 208));
     bridgeStart = 2 * (Math.round(clamp(layoutColumns * 0.08, 20, 38)) + 9);
     spacing = (castleLeft - bridgeStart) / steps;
 
-    // Reserve sky for the opening and results on short screens. Slide it out of
-    // view during play so the knight and castle keep their size and alignment.
-    extraSky = Math.max(0, 2 * Math.min(145, Math.ceil(342 / unit)) - deckRow);
+    // Frame the full keep before and after play. The goal sits above the button,
+    // so limit the pan on short screens to keep it clear of the bridge.
+    const startTop = startArea.getBoundingClientRect().top - holder.getBoundingClientRect().top;
+    const openingDeck = clamp(Math.round(stageRows * 0.88), columns < 500 ? 165 : 144, 222);
+    const room = Math.floor((startTop - 46) / cell) - skyHeight;
+    extraSky = Math.max(0, Math.min(2 * openingDeck - deckRow, room));
     holder.style.setProperty("--sky-offset", `${-extraSky * cell}px`);
     rows += extraSky;
     waterRow = skyHeight + extraSky;
