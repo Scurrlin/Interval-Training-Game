@@ -26,6 +26,9 @@ const scene = (() => {
 
   const steps = 10;
   const rippleSeconds = 2;
+  const pixelSizes = [32, 20, 12, 8, 6, 4, 3, 2];
+  const frameMs = 100;
+  const revealMs = pixelSizes.length * frameMs;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
   const holder = document.getElementById("scene");
@@ -47,6 +50,7 @@ const scene = (() => {
   let building; // The bridge section or castle lights being drawn
   let place = 0; // 10 stops outside the gate, 11 enters the castle
   let walk;
+  let reveal = calm.matches ? null : {};
   let banner; // Set to "title" once fonts load, null during play, then the round's results
   let sparkles = [];
   let playStart = 0;
@@ -786,7 +790,30 @@ const scene = (() => {
     if (elapsed > noteTimes.at(-1) + rippleSeconds + 0.3) playStart = 0;
   };
 
-  const drawActors = (now) => {
+  // Bring the knight and the sunset into focus together.
+  const pixelate = (size, now) => {
+    const ctx = layers.actors;
+    const width = Math.ceil(columns / size);
+    const height = Math.ceil(rows / size);
+    ctx.drawImage(layers.backdrop.canvas, 0, 0);
+    drawKnight(now / 1000, false);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(ctx.canvas, 0, 0, width, height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(ctx.canvas, 0, 0, width, height, 0, 0, columns, rows);
+  };
+
+  const drawActors = (now, resized = false) => {
+    if (reveal) {
+      const frame = Math.floor(Math.max(0, now - reveal.start) / frameMs);
+      if (!calm.matches && frame < pixelSizes.length) {
+        if (resized || reveal.frame !== frame) pixelate(pixelSizes[frame], now);
+        reveal.frame = frame;
+        return;
+      }
+      reveal = null;
+    }
     const ctx = layers.actors;
     ctx.clearRect(0, 0, columns, rows);
     ctx.fillStyle = css(foam);
@@ -993,7 +1020,7 @@ const scene = (() => {
     }
     drawActors(now);
 
-    if (building || walk || playStart) wake();
+    if (reveal || building || walk || playStart) wake();
     // Standing still, the water and the cape only need a few frames a second.
     else if (!calm.matches) idleId = setTimeout(wake, 140);
   };
@@ -1055,7 +1082,14 @@ const scene = (() => {
     drawBackdrop();
     drawBridge();
     drawBanner();
-    drawActors(performance.now());
+    const now = performance.now();
+    if (reveal && reveal.start === undefined) {
+      reveal.start = now;
+      for (const element of [layers.banner.canvas, layers.lilies.canvas, intro, startArea]) {
+        element.animate({ opacity: [0, 1] }, { delay: revealMs, duration: 350, fill: "backwards" });
+      }
+    }
+    drawActors(now, true);
     wake();
   };
 
@@ -1076,6 +1110,7 @@ const scene = (() => {
   return {
     // Resolves when the last bridge is gone and the knight is back at the start.
     async begin() {
+      reveal = null;
       playStart = 0;
       intro.hidden = true;
       pan(true);
@@ -1127,7 +1162,6 @@ const scene = (() => {
       if (banner === undefined) {
         banner = "title";
         drawBanner();
-        fade("banner", 1);
       }
     },
   };

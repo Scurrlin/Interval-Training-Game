@@ -148,6 +148,28 @@ const drawCastle = ({
     facade(x - 3, parapet - 9, 8, parapet);
     block(x - 4, parapet - 10, 10, 1, wall[5]);
   }
+  const eighthNote = [
+    ".....YY.....",
+    ".....YYY....",
+    ".....YYYY...",
+    ".....YYYYY..",
+    ".....YYGYYY.",
+    ".....YY.GYYY",
+    ".....YY..GYY",
+    ".....YY...YY",
+    ".....YY...YY",
+    ".....YY..YG.",
+    ".....YY..G..",
+    ".....YY.....",
+    ".....YY.....",
+    ".....YY.....",
+    "...YYYY.....",
+    ".YYYYYY.....",
+    "YYYYYYY.....",
+    "YYYYYYG.....",
+    "YYYYGG......",
+    ".GGG........",
+  ];
   for (const x of [gate - 42, gate + 42]) {
     const top = parapet - 14;
     facade(x - 12, top, 26);
@@ -161,11 +183,10 @@ const drawCastle = ({
       const d = Math.abs(i);
       block(x + i, top + 39, 1, 36 + d, d === 8 ? steel.b : i === -7 ? steel.C : steel.B);
       paint(x + i, top + 74 + d, steel.G);
-      if (d < 8) {
-        block(x + i, top + 48 + d, 1, 2, steel.Y);
-        block(x + i, top + 63 - d, 1, 2, steel.G);
-      }
     }
+    eighthNote.forEach((row, dy) => [...row].forEach((pixel, dx) => {
+      if (pixel !== ".") paint(x - 5 + dx, top + 46 + dy, steel[pixel]);
+    }));
   }
   const archWidth = (y) => {
     const rise = Math.max(0, deckRow - 66 - y);

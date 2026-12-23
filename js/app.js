@@ -297,5 +297,6 @@ element("replayButton").addEventListener("click", playQuestion);
 element("nextButton").addEventListener("click", nextStep);
 element("goal").textContent = `Get ${castleGoal} of ${questionCount} right to enter the castle`;
 element("best").textContent = bestText();
+element("startArea").hidden = false;
 scene.open();
 
