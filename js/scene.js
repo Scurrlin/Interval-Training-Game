@@ -762,11 +762,11 @@ const scene = (() => {
     ctx.globalAlpha = 1;
   };
 
-  // One ripple spreads across the lake below the knight as each note is struck.
+  // Each note sends a ripple from halfway between the two banks.
   const drawRipples = (now) => {
     if (!playStart) return;
     const elapsed = (now - playStart) / 1000;
-    const centerX = knightColumn();
+    const centerX = (bridgeStart + castleLeft) / 2;
     const centerY = waterRow + 18;
     layers.actors.fillStyle = css(0xf5f4ec);
     for (const time of noteTimes) {
