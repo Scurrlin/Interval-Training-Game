@@ -73,34 +73,34 @@ const knight = (() => {
     "........SS.........................",
   ]);
 
-  // The far shoulder, breastplate and tabard move together.
+  // The scarf, breastplate and tabard move together.
   const armor = frame([
     "......KKKKKKK......KKKK............",
     "....KKdcCccBdK...KVVbBdK...........",
     "...KbBCCcBBBbbKKKVVbdBcBK..........",
-    "..KbcCcBBBBddddbbbdBccCdKKKKKKK....",
-    "..KcBBBBddBBBBBBBBccCcbKKKLLHLtKK..",
-    ".KBBdddbbbdBBcccCCCcBgGGgKKHHWLLtK.",
-    ".KdbbbVVKKbbdBBBBBddgYICGoKHHLLMtK.",
-    "KbbVSDMttLttKKbbddbgGCIcGoKLttMMEK.",
-    "KVSDEtLHHLLLLttMKKbKgGYYgMKtMMEDDK.",
-    "KSEDtHHLMMLHHHHLLMtLMgggtLKDEEMMMK.",
-    "KSDMtLLMDMtLLHHWWWHLtLLWHLKDMLLttMK",
-    "KSDMttMESDEMttLHHHHLHLLHHLKttMMEooK",
-    ".KSDEEMEDtMDEMtLLLLtHLLLtMKGGGooKK.",
-    ".KSSDEMDStLtMDEMMttMHttMEKEMMttMK..",
-    ".KVSDDEEDMtLLtMEEEEELMEDSKMtLLtEK..",
-    "..KVSDDMMMDMttLLtttMtEESKgoGGGoK...",
-    "..KVSSEEttMDDEEMMMMEDDMKKKKKKKK....",
-    "...KSDDDMMtLLLLttMMtLMtK...........",
-    "...KSSDEEMMMttLLHHLLLtMK...........",
-    "...KSVSSDDDEEMMMtttLtEK............",
-    "....KDMtLLtMDSSDDDEMDK.............",
-    "....KSDEMtLLHHHHLLtHLtK............",
-    "....KVSDDEEMMMtttttLtMK............",
-    "....KSDMtMDDDDDEMMMESK.............",
-    "....KSSDEMMttLLLLLtHLtK............",
-    "....KVSSDDDEEMMMttMMEK.............",
+    "..KbcCcBBBBddddbbbdBccCdK..........",
+    "..KcBBBBddBBBBBBBBccCcbK...........",
+    ".KBBdddbbbdBBcccCCCcBgGGgK.........",
+    ".KdbbbVVKKbbdBBBBBddgYICGoK........",
+    "KbbVSDMttLttKKbbddbgGCIcGoK........",
+    "KVSDEtLHHLLLLttMKKbKgGYYgMK........",
+    "KSEDtHHLMMLHHHHLLMtLMgggtLK........",
+    "KSDMtLLMDMtLLHHWWWHLtLLWHLK........",
+    "KSDMttMESDEMtLLHHHWHLLHHLtK........",
+    ".KSDEEMEDMDEEMtLLLHLHLLtMEK........",
+    ".KSSDEMDSttMDEEMttHtttMEDK.........",
+    ".KVSDDEEDMtLLtMEEELMEDDSK..........",
+    "..KVSDDMMMDMttLLtttMtMEK...........",
+    "..KVSSEEttMDDEEMMMMEDDSK...........",
+    "...KSDDDMMtLLLLttMLMtEK............",
+    "...KSSDEEMMMttLLHHHLtMK............",
+    "...KSVSSDDDEEMMMttLtMEK............",
+    "....KDMtLLtMDEEDDDMEDSK............",
+    "....KSDEMtLLHHHHLLHLtMK............",
+    "....KVSDDEEMMttLLLHtMEK............",
+    "....KSDMtMEDDDDEEMMEDSK............",
+    "....KSSDEMMttLLLLLHLtMK............",
+    "....KVSSDDDEEMMMttLMEK.............",
     "....KrggoogooggGGGGGooK............",
     "...KrrrgggggggGYYHHYGoK............",
     "...KrSrrSrrSrgGYGCCYGgK............",
@@ -127,31 +127,30 @@ const knight = (() => {
     ".................KK................",
   ]);
 
-  const pauldron = frame([
+  // Paint each limb once in light and once in shadow for the far side.
+  const farSteel = { ...colors, E: colors.D, M: colors.E, t: colors.M, L: colors.t, H: colors.L, W: colors.H };
+  const pauldron = [
     "......KKKKKK......",
-    "....KKMtLLHLKK....",
-    "...KMtLHHWWHLtKK..",
-    "..KEMLLHHHLLLttMK.",
-    ".KDMtLLHLLtMEEtLK.",
-    ".KEMtLLttMEtLttMK.",
-    "KDEMttMESDMEMMMEK.",
-    "KEMtMEDtLMDDSDDDK.",
-    "KMMEDSLHtMESDEMtLK",
-    "KDEMtLLtMMtLLLtMEK",
-    "KogDEEMMMMttMDEogK",
+    "....KKMtLLLtKK....",
+    "...KMtLHHHHLttKK..",
+    "..KEMLHHWWHHLLtMK.",
+    ".KDEtLHHHHHLLttMK.",
+    ".KDEtLLLLLLttMMEK.",
+    "KSDEMtLLLttMMEEEK.",
+    "KSDEMMttMMMEEEDDK.",
+    "KSDDEEMMMEEEDDDSSK",
+    "KSDEMMttttttMMEDSK",
+    "KgggoooGGGGGooogSK",
     ".KgggoGGGYYGGooKK.",
     "..KKSSDEEMMMMDKK..",
     "...KDEMtLLHHtMK...",
-    "...KSSDDEEMMMEK...",
+    "...KgggooGGoogK...",
     "...KgoGGGYYGogK...",
     "....KKKKKKKKKK....",
-  ]);
+  ];
+  const nearPauldron = frame(pauldron);
+  const farPauldron = frame(pauldron, farSteel);
 
-  // Paint each limb once in light and once in shadow for the far side.
-  const shade = {
-    ...colors, E: colors.D, M: colors.E, t: colors.E, L: colors.M, H: colors.t, W: colors.L,
-    Y: colors.G, G: colors.o, o: colors.g,
-  };
   const arm = [
     "....KKKKKK...",
     "..KKDEMMttKK.",
@@ -185,8 +184,12 @@ const knight = (() => {
     ".....KKKKKK..",
   ];
   const nearArm = frame(arm);
-  const farArm = frame(arm, { ...colors, E: colors.D, M: colors.E, t: colors.M, L: colors.t, H: colors.L, W: colors.H });
+  const farArm = frame(arm, farSteel);
 
+  const shade = {
+    ...colors, E: colors.D, M: colors.E, t: colors.E, L: colors.M, H: colors.t, W: colors.L,
+    Y: colors.G, G: colors.o, o: colors.g,
+  };
   const leg = [
     ".KSSDEMMMtttLK....",
     ...Array(7).fill(".KSDEMMttLLtMK...."),
@@ -199,22 +202,21 @@ const knight = (() => {
     ".KVSSEEMtttMEK....",
     "..KVSDEEMMMDK.....",
     "..KSSDSSSSDEK.....",
-    "..KrrgoGGYYGoK....",
-    ".KSDgGYYGttooKK...",
-    ".KDEMtLLHHWLLtK...",
+    "..KrgoGGYYGoK.....",
+    ".KSDgGYYGttooK....",
+    ".KDEMtLLHHWLtK....",
     "KSDMMtLHWHHLLtK...",
     "KDEMttLLHHLLtMK...",
-    ".KSDEMMtLLLtMDK...",
-    "..KSSSDMMtMEDK....",
+    ".KSDEMMtLLtMDK....",
+    "..KSSDMMtMEDK.....",
     "..KVVSSDDESKK.....",
-    "..KSSDDEEEK.......",
+    "...KSSDDEEEK......",
     ".KgoGMMttLLtK.....",
     ".KDEMtLHHWHLK.....",
     ".KSDMtLLHHLtK.....",
     ...Array(2).fill(".KSDEMtLHHLtK....."),
-    ...Array(2).fill(".KSDEMtLHLtMK....."),
-    ".KSDEMtLHLtK......",
-    ...Array(2).fill("..KSDEMtHLtK......"),
+    ...Array(4).fill(".KSDEMtLHLtMK....."),
+    "..KSDEMtHLtK......",
     ...Array(2).fill("..KSDMMtLtMK......"),
     "..KSDMMttMEK......",
     "..KgrgoGGYoK......",
@@ -262,7 +264,8 @@ const knight = (() => {
     swing: Math.cos(step * 2 * Math.PI / poses.length) * 0.35,
     bob: [1, 2, 1, 0][step % 4],
   }));
-  const rest = { image: legs([-8, -11, 0], [7, 7, 0]), swing: 0.06, bob: 0 };
+  // Center the knees and ankles under the shoulders, one pixel left of the anchor.
+  const rest = { image: legs([-9, -11, 0], [7, 9, 0]), swing: 0.06, bob: 0 };
 
   // The cape widens from the shoulders. The darker lining shows between the greaves.
   const cape = frame([
@@ -327,13 +330,14 @@ const knight = (() => {
     drawCape(sway, walking, bob);
     ctx.drawImage(image, 0, canvas.height - image.height);
 
-    // The arms swing opposite the legs. The near pauldron sits over its arm.
+    // The arms swing opposite the legs. Both pauldrons sit over their arms.
     drawArm(farArm, 14, bob, -swing);
+    ctx.drawImage(farPauldron, anchor + 4, 26 + bob);
     ctx.drawImage(armor, anchor - 14, 24 + bob);
     ctx.drawImage(helm, anchor - 7, 9 + bob);
     drawPlume(sway, bob);
     drawArm(nearArm, -15, bob, swing);
-    ctx.drawImage(pauldron, anchor - 23, 26 + bob);
+    ctx.drawImage(nearPauldron, anchor - 23, 26 + bob);
   };
 
   return { canvas, draw, anchor };

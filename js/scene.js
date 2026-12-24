@@ -726,7 +726,8 @@ const scene = (() => {
 
   const knightScale = 0.75;
   const knightColumn = () => {
-    const start = bridgeStart - Math.round(18 * knightScale);
+    // The front boot reaches 20 sprite pixels past the anchor at rest.
+    const start = bridgeStart - Math.round(20 * knightScale);
     const lastStop = steps - 1;
     if (place <= lastStop) return start + spacing * place;
 
