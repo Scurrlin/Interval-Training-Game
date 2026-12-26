@@ -1,7 +1,7 @@
 // Draw back to front. Only the panes still visible at the end will light up.
 const drawCastle = ({
   columns, deckRow, castleLeft, paint, block, random, drawFir, drawBush,
-  wall, slate, steel, glass, leaves, blossom,
+  wall, slate, steel, glass,
 }) => {
   const windows = [];
   const towerLights = [];
@@ -228,8 +228,8 @@ const drawCastle = ({
     drawFir(x, deckRow, 26 + Math.floor(random(x, 5) * 36));
   }
   for (let x = gate + 65; x < columns; x += 12 + Math.floor(random(x, 14) * 14)) {
-    const flowers = random(x, 11) > 0.7;
-    drawBush(x, deckRow + 4, (flowers ? 8 : 12) + random(x, 3) * 10, flowers ? blossom : leaves);
+    const size = (random(x, 11) > 0.7 ? 8 : 12) + random(x, 3) * 10;
+    drawBush(x, deckRow + 4, size);
   }
   return { windows, towerLights, gateTop, gateCenter: gate, drawPortcullis };
 };

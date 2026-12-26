@@ -252,18 +252,18 @@ const scene = (() => {
     }
   };
 
-  const drawBush = (x, base, size, palette = leaves, shade = 0) => {
+  const drawBush = (x, base, size, shade = 0) => {
     const root = Math.round(size * 0.6);
     for (let i = 0; i < root; i++) {
       const half = Math.round(root * Math.sqrt(1 - (i / root) ** 2));
-      block(x - half, base - i, 2 * half + 1, 1, palette[i > 1 ? 1 : 0]);
+      block(x - half, base - i, 2 * half + 1, 1, leaves[i > 1 ? 1 : 0]);
     }
     const puffs = Array.from({ length: 6 }, (_, i) => ({
       x: x + (random(x, i) - 0.5) * size * 1.3,
       y: base - size * (0.28 + random(i, x) * 0.58),
       radius: size * (0.3 + random(x + i, base) * 0.22),
     })).sort((a, b) => a.y - b.y);
-    for (const puff of puffs) drawCluster(puff, palette, shade, base);
+    for (const puff of puffs) drawCluster(puff, leaves, shade, base);
   };
 
   // On both shores the sun catches the inner slopes and the tips of the peaks.
@@ -362,8 +362,8 @@ const scene = (() => {
     // Low clusters rooted in the rock, with gaps of bare stone between them.
     for (let x = castleLeft + 28; x < columns; x += 34 + Math.floor(random(x, 3) * 28)) {
       const base = waterRow - 2 - Math.floor(random(x, 8) * 10);
-      drawBush(x, base, 12 + random(x, 7) * 10, leaves, 0.12);
-      drawBush(x + 14, base + 2, 8 + random(x, 6) * 8, leaves, 0.2);
+      drawBush(x, base, 12 + random(x, 7) * 10, 0.12);
+      drawBush(x + 14, base + 2, 8 + random(x, 6) * 8, 0.2);
     }
 
     // The gatehouse rests on a stone abutment, flush with the final arch.
@@ -429,8 +429,8 @@ const scene = (() => {
     // Tuck the shrubs behind the coping and leave bare stone under the knight.
     for (let x = 0; x < edge - 42; x += 14) {
       const size = Math.min(26, edge - 34 - x);
-      drawBush(x, deckRow, size, leaves, 0.1);
-      drawBush(x + 2, deckRow, size * 0.63, x % 28 ? leaves : blossom);
+      drawBush(x, deckRow, size, 0.1);
+      drawBush(x + 2, deckRow, size * 0.63);
     }
     for (let y = deckRow; y < waterRow; y++) {
       for (let x = 0; x < edge; x++) {
@@ -440,7 +440,7 @@ const scene = (() => {
     // Taper the waterline planting before the first arch cuts across it.
     for (let x = 0; x < edge - 16; x += 14) {
       const size = Math.min(12 + random(x, 12) * 12, (edge - x - 6) * 0.8);
-      drawBush(x, waterRow - 1, size, leaves, 0.08);
+      drawBush(x, waterRow - 1, size, 0.08);
     }
   };
 
@@ -571,7 +571,7 @@ const scene = (() => {
     drawCrag();
     ({ windows, towerLights, gateTop, gateCenter, drawPortcullis } = drawCastle({
       columns, deckRow, castleLeft, paint, block, random, drawFir, drawBush,
-      wall, slate, steel, glass, leaves, blossom,
+      wall, slate, steel, glass,
     }));
     drawBank();
     drawWater();
@@ -658,19 +658,25 @@ const scene = (() => {
       const order = (waterRow - (y - (y % 8))) * 0.6 + ((x - from) / spacing) * 26 + random(x >> 4, y >> 3) * 8;
       pixels.push([x, y, color, order]);
     };
-    // Continue the first cap back to the mortar joint in the bank.
-    if (index === 0) {
-      const left = from - brickX(from, capRow) % 16;
-      for (let x = left; x < from; x++) {
+    // Tie the first cap into the mortar joint and carry the last over the full castle pier.
+    const overhang = 2;
+    const extendCap = (left, right) => {
+      for (let x = left; x < right; x++) {
         pierCap.forEach((color, i) => addPixel(x, springLine + i, color));
       }
+    };
+    if (index === 0) extendCap(from - brickX(from, capRow) % 16, from);
+    if (index === steps - 1) {
+      const right = to + pier + overhang;
+      extendCap(to, right);
+      // Match the vertical mortar joint beside the first cap.
+      for (let i = 0; i < pierCap.length; i++) addPixel(right, springLine + i, stone[1]);
     }
     for (let x = from; x < to; x++) {
       const dx = Math.abs(x + 0.5 - center);
       const t = dx / radius;
       const bottom = t >= 1 ? waterRow : springLine - Math.round(archHeight * Math.sqrt(1 - t * t));
-      // The cap projects two pixels past each side of the pillar.
-      const end = dx >= radius - 2 ? Math.max(bottom, springLine + pierCap.length) : bottom;
+      const end = dx >= radius - overhang ? Math.max(bottom, springLine + pierCap.length) : bottom;
       for (let y = deckRow; y < end; y++) {
         if (y >= bottom && y < springLine) continue;
         let color = bridgeStone(x, y);
